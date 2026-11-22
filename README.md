@@ -7,7 +7,7 @@
 </picture>
 </h1>
 
-**Tune your Mac from one calm window.**
+**Tune your Mac from one window.**
 412 macOS settings with plain-language names, a review step, and exact undo.<br>
 Plus an app store that installs straight from the maker.
 

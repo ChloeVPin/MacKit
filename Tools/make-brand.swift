@@ -53,7 +53,7 @@ let social = image(width: 1280, height: 640) {
     NSColor(srgbRed: 0.09, green: 0.09, blue: 0.10, alpha: 1).setFill()
     NSRect(x: 0, y: 0, width: 1280, height: 640).fill()
     let name = text("MacKit", allo("Allo-Bold", 132), .white, kern: -3)
-    let line = text("Tune your Mac from one calm window.", allo("Allo-Regular", 35), NSColor(white: 0.68, alpha: 1))
+    let line = text("Tune your Mac from one window.", allo("Allo-Regular", 35), NSColor(white: 0.68, alpha: 1))
     let block = 300 + 56 + max(name.size().width, line.size().width)
     let left = (1280 - block) / 2
     icon.draw(in: NSRect(x: left, y: 170, width: 300, height: 300))
