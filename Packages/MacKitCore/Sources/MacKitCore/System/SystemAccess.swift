@@ -123,6 +123,7 @@ public enum SystemError: Error, Hashable, Sendable {
     case launchFailed(command: String, message: String)
     case preferenceWriteFailed(domain: String, key: String)
     case fileFlagFailed(path: String, message: String)
+    case unavailableSettingValue
     /// The user dismissed the administrator password prompt.
     case authorizationCancelled
     case authorizationFailed(String)
@@ -140,6 +141,8 @@ public enum SystemError: Error, Hashable, Sendable {
             "macOS refused the write to \(domain) \(key)."
         case .fileFlagFailed(let path, let message):
             "Couldn't change \(path): \(message)"
+        case .unavailableSettingValue:
+            "This setting can't be changed to the requested value."
         case .authorizationCancelled:
             "The administrator prompt was cancelled."
         case .authorizationFailed(let message):

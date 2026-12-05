@@ -5,14 +5,14 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    private let columns = [GridItem(.adaptive(minimum: 250), spacing: Space.m, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 230), spacing: Space.m, alignment: .top)]
 
     var body: some View {
         Page {
             hero
                 .padding(.top, Space.s)
-                .padding(.bottom, Space.s)
 
             VStack(alignment: .leading, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -37,52 +37,91 @@ struct HomeView: View {
     // MARK: Hero
 
     private var hero: some View {
-        HStack(alignment: .center, spacing: Space.xl) {
-            Image(nsImage: NSImage(named: NSImage.computerName) ?? NSImage())
-                .resizable()
-                .interpolation(.high)
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 112, height: 112)
-                .background {
-                    // A soft glow in the brand color, so the Mac sits in
-                    // light instead of on a blank page.
-                    Ellipse()
-                        .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.2 : 0.1))
-                        .frame(width: 190, height: 150)
-                        .blur(radius: 44)
-                }
-                .accessibilityHidden(true)
+        let display = RoundedRectangle(cornerRadius: 12)
+        let bezel = RoundedRectangle(cornerRadius: 17)
 
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(model.machine?.model ?? "Your Mac")
-                    .text(.hero)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .contentTransition(.opacity)
-                Text(specs)
-                    .text(.body)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .contentTransition(.opacity)
-
-                Text(summary)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.s + 2)
-                    .padding(.vertical, Space.xs + 1)
-                    .background(.card, in: .capsule)
-                    .overlay { Capsule().strokeBorder(.cardBorder) }
-                    .padding(.top, Space.s)
-                    .contentTransition(.numericText())
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: Space.xl) {
+                machineDetails.fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                settingsSummary.fixedSize(horizontal: true, vertical: false)
             }
-            .animation(Motion.fade, value: model.machine)
-            .animation(Motion.state, value: model.customizedCount)
-            .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: Space.l) {
+                machineDetails
+                settingsSummary
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.xl)
+        .padding(.vertical, Space.xl)
+        .frame(minHeight: 134)
+        .background {
+            display.fill(
+                LinearGradient(
+                    colors: [Color(red: 0.055, green: 0.095, blue: 0.17), Color(red: 0.09, green: 0.19, blue: 0.34)],
+                    startPoint: .bottomLeading,
+                    endPoint: .topTrailing
+                )
+            )
+        }
+        .overlay(alignment: .top) {
+            if model.machine?.model.hasPrefix("MacBook") == true {
+                UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6)
+                    .fill(Color(red: 0.035, green: 0.04, blue: 0.055))
+                    .frame(width: 72, height: 11)
+                    .overlay {
+                        Circle().fill(.white.opacity(0.16)).frame(width: 3, height: 3)
+                    }
+                    .accessibilityHidden(true)
+            }
+        }
+        .clipShape(display)
+        .padding(5)
+        .background(Color(red: 0.035, green: 0.04, blue: 0.055), in: bezel)
+        .overlay {
+            bezel.strokeBorder(.white.opacity(colorScheme == .dark ? 0.21 : 0.1))
         }
     }
 
+    private var machineDetails: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(model.machine?.model ?? "Your Mac")
+                .text(.hero)
+                .accessibilityAddTraits(.isHeader)
+            if !specs.isEmpty {
+                Text(specs)
+                    .text(.body)
+                    .foregroundStyle(.white.opacity(contrast == .increased ? 0.9 : 0.75))
+            }
+        }
+    }
+
+    private var settingsSummary: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            if model.isLoaded {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    Text(model.customizedCount, format: .number)
+                        .font(.system(size: 24, weight: .semibold))
+                        .monospacedDigit()
+                    Text("/ \(model.tweaks.count.formatted())")
+                        .font(.system(size: 15))
+                        .foregroundStyle(.white.opacity(contrast == .increased ? 0.9 : 0.75))
+                }
+                Text("Settings customized")
+                    .text(.body)
+                    .foregroundStyle(.white.opacity(contrast == .increased ? 0.9 : 0.75))
+            } else {
+                Text("Reading settings…")
+                    .text(.body)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary)
+    }
+
     private var specs: String {
-        guard let machine = model.machine else { return " " }
+        guard let machine = model.machine else { return "" }
         return [machine.chip, machine.memory, "macOS \(machine.systemVersion)"]
             .filter { !$0.isEmpty }
             .joined(separator: "  ·  ")
@@ -128,7 +167,8 @@ private struct SetupCard: View {
                     Text(setup.summary)
                         .text(.detail)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2, reservesSpace: true)
+                        .lineLimit(3)
+                        .frame(minHeight: 28, alignment: .topLeading)
                         .multilineTextAlignment(.leading)
                 }
             }

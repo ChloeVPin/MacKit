@@ -246,6 +246,7 @@ final class StoreModel {
     private(set) var apps: [StoreApp] = []
     /// Installed version of each app found in Applications.
     private(set) var installed: [StoreApp.ID: String] = [:]
+    private(set) var hasScannedInstalled = false
     private(set) var activity: [StoreApp.ID: StoreActivity] = [:]
     /// Incremented when an app is installed or removed so its icon reloads.
     private(set) var iconRevisions: [StoreApp.ID: Int] = [:]
@@ -266,7 +267,8 @@ final class StoreModel {
     }()
     @ObservationIgnored private var iconless: Set<StoreApp.ID> = []
     @ObservationIgnored private var tasks: [StoreApp.ID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var didLoad = false
+    @ObservationIgnored private var catalogTask: Task<Void, Never>?
+    @ObservationIgnored private var installedScan: Task<Void, Never>?
 
     init(backend: any StoreBackend) {
         self.backend = backend
@@ -277,37 +279,55 @@ final class StoreModel {
     /// Loads the list the first time a store screen appears. A saved copy
     /// shows at once while a fresh one is fetched.
     func loadIfNeeded() async {
-        guard !didLoad else { return }
-        didLoad = true
-        if let saved = try? await backend.apps(cachedOnly: true), !saved.isEmpty { await show(saved) }
-        await reload()
+        if let catalogTask {
+            await catalogTask.value
+        } else if phase == .loading {
+            await loadCatalog(showingCached: true)
+        }
     }
 
     func reload() async {
+        await loadCatalog(showingCached: false)
+    }
+
+    private func loadCatalog(showingCached: Bool) async {
+        if let catalogTask {
+            await catalogTask.value
+            return
+        }
+        let task = Task {
+            defer { catalogTask = nil }
+            if showingCached, let saved = try? await backend.apps(cachedOnly: true), !saved.isEmpty {
+                show(saved)
+            }
+            await fetchCatalog(refreshingInstalled: !showingCached)
+        }
+        catalogTask = task
+        await task.value
+    }
+
+    private func fetchCatalog(refreshingInstalled: Bool) async {
         if phase == .ready { iconless.removeAll() }
         if apps.isEmpty { phase = .loading }
         do {
-            await show(try await backend.apps(cachedOnly: false))
+            show(try await backend.apps(cachedOnly: false))
         } catch {
             if apps.isEmpty { phase = .failed("MacKit couldn't reach the app list. Check your internet connection.") }
         }
+        if refreshingInstalled {
+            await refreshInstalled()
+        } else {
+            await installedScan?.value
+        }
     }
 
-    /// Puts a list on screen. The first time, the page stays on its spinner
-    /// until the icons for the front page are in, so it appears all at once.
-    private func show(_ list: [StoreApp]) async {
-        apps = list.sorted { $0.installs > $1.installs }
-        refreshInstalled()
-        if phase != .ready {
-            await loadIcons(for: frontApps, waitingUpTo: .seconds(6))
+    private func show(_ list: [StoreApp]) {
+        let sorted = list.sorted { $0.installs > $1.installs }
+        if sorted != apps || (!hasScannedInstalled && installedScan == nil) {
+            apps = sorted
+            startInstalledScan()
         }
         phase = .ready
-    }
-
-    /// The apps the front page opens with: the most popular, then the top of
-    /// each category.
-    private var frontApps: [StoreApp] {
-        Array(apps.prefix(Self.popularCount)) + StoreCategory.allCases.flatMap { shelfApps(for: $0) }
     }
 
     /// Up to `shelfCount` apps for a category on the front page, preferring
@@ -326,30 +346,6 @@ final class StoreModel {
     static let popularExpandedCount = 100
     static let shelfCount = 4
 
-    /// Fetches icons together and returns when they are all in, or when the
-    /// time is up. Stragglers keep loading and appear when they arrive.
-    private func loadIcons(for apps: [StoreApp], waitingUpTo limit: Duration) async {
-        let wanted = apps.filter { if case .unknown = cachedIcon(for: $0) { true } else { false } }
-        guard !wanted.isEmpty else { return }
-        let work = Task {
-            await withTaskGroup(of: Void.self) { group in
-                for app in wanted {
-                    group.addTask { _ = await self.loadIcon(for: app) }
-                }
-            }
-        }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            var isDone = false
-            let finish = {
-                guard !isDone else { return }
-                isDone = true
-                continuation.resume()
-            }
-            Task { await work.value; finish() }
-            Task { try? await Task.sleep(for: limit); finish() }
-        }
-    }
-
     private func record(_ icon: StoreIcon?, for id: StoreApp.ID) {
         if let icon {
             iconCache.setObject(CachedIconBox(icon), forKey: id as NSString, cost: icon.cost)
@@ -365,10 +361,36 @@ final class StoreModel {
         iconRevisions[id, default: 0] += 1
     }
 
-    func refreshInstalled() {
-        installed = Dictionary(uniqueKeysWithValues: apps.compactMap { app in
-            backend.installedVersion(of: app).map { (app.id, $0) }
-        })
+    func refreshInstalled() async {
+        if let installedScan {
+            await installedScan.value
+        } else if !apps.isEmpty {
+            startInstalledScan()
+            await installedScan?.value
+        }
+    }
+
+    private func startInstalledScan() {
+        installedScan?.cancel()
+        let list = apps
+        let backend = backend
+        installedScan = Task {
+            let versions = await Self.installedVersions(in: list, using: backend)
+            guard !Task.isCancelled else { return }
+            installed = versions
+            hasScannedInstalled = true
+            installedScan = nil
+        }
+    }
+
+    @concurrent
+    private static func installedVersions(in apps: [StoreApp], using backend: any StoreBackend) async -> [StoreApp.ID: String] {
+        var versions: [StoreApp.ID: String] = [:]
+        for app in apps {
+            guard !Task.isCancelled else { break }
+            versions[app.id] = backend.installedVersion(of: app)
+        }
+        return versions
     }
 
     // MARK: Reading
@@ -386,6 +408,10 @@ final class StoreModel {
     }
 
     func hasUpdate(_ app: StoreApp) -> Bool {
+        !app.updatesItself && hasCatalogUpdate(app)
+    }
+
+    func hasCatalogUpdate(_ app: StoreApp) -> Bool {
         installed[app.id].map { isVersion(app.displayVersion, newerThan: $0) } ?? false
     }
 
@@ -456,7 +482,8 @@ final class StoreModel {
                 }
                 tasks[app.id] = nil
                 activity[app.id] = nil
-                refreshInstalled()
+                installed[app.id] = backend.installedVersion(of: app)
+                if installedScan != nil { startInstalledScan() }
                 // The real icon replaces whatever stood in for it.
                 invalidateIcon(for: app.id)
             } catch {
@@ -479,7 +506,8 @@ final class StoreModel {
     /// and retrying here would install the app again.
     func uninstall(_ app: StoreApp) throws(InstallError) {
         try backend.uninstall(app)
-        refreshInstalled()
+        installed[app.id] = nil
+        if installedScan != nil { startInstalledScan() }
         invalidateIcon(for: app.id)
     }
 
@@ -498,7 +526,7 @@ final class StoreModel {
 /// the network.
 nonisolated final class SampleStoreBackend: StoreBackend, @unchecked Sendable {
     private let lock = NSLock()
-    private var versions: [String: String] = ["rectangle": "0.80", "iina": "1.4.1", "visual-studio-code": "1.146.0"]
+    private var versions: [String: String] = ["rectangle": "0.80", "iina": "1.4.1", "visual-studio-code": "1.146.0", "discord": "0.0.360"]
     private let fails: Bool
 
     init(fails: Bool = false) {
@@ -533,13 +561,14 @@ nonisolated final class SampleStoreBackend: StoreBackend, @unchecked Sendable {
             ("signal", "Signal", "Instant messaging application focusing on security", .communication, 55_000, "7.78", true),
             ("an-app-with-a-remarkably-long-name", "An App With a Remarkably Long Name for Testing Layouts", "A summary that keeps going well past where a sensible one would stop, to see how cards and rows cope with it", .utilities, 10, "10.20.30", true),
         ]
+        let selfUpdating: Set = ["discord", "google-chrome", "iina", "visual-studio-code"]
         return shelf.map { id, name, summary, category, installs, version, hasChecksum in
             StoreApp(
                 id: id, name: name, summary: summary, homepage: URL(string: "https://example.com/\(id)"), version: version,
                 downloadURL: URL(string: "https://downloads.example.com/\(id).dmg")!,
                 checksum: hasChecksum ? String(repeating: "a", count: 64) : nil,
                 bundles: [.init(source: "\(name).app", installedName: "\(name).app")], minimumSystem: 14,
-                updatesItself: hasChecksum, installs: installs, category: category
+                updatesItself: selfUpdating.contains(id), installs: installs, category: category
             )
         }
     }

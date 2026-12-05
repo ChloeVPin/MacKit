@@ -84,13 +84,22 @@ struct CategoryView: View {
 
 struct SearchResultsView: View {
     @Environment(AppModel.self) private var model
+    @State private var results: [Tweak] = []
+    @State private var completedQuery: String?
+
+    private struct Search: Equatable {
+        let query: String
+        let isLoaded: Bool
+    }
 
     var body: some View {
-        let results = model.searchResults
-        let query = model.searchText.trimmingCharacters(in: .whitespaces)
+        let search = Search(query: model.searchText.trimmingCharacters(in: .whitespacesAndNewlines), isLoaded: model.isLoaded)
+        let query = completedQuery ?? search.query
 
         Page {
-            if results.isEmpty {
+            if completedQuery == nil {
+                PageLoading(label: "Searching settings")
+            } else if results.isEmpty {
                 EmptyState(
                     symbol: "magnifyingglass",
                     title: "No settings match “\(query)”",
@@ -105,5 +114,16 @@ struct SearchResultsView: View {
                 TweakSections(tweaks: results, showsCategory: true)
             }
         }
+        .task(id: search) {
+            let matches = await Self.find(search.query, in: model.tweaks)
+            guard !Task.isCancelled else { return }
+            results = matches
+            completedQuery = search.query
+        }
+    }
+
+    @concurrent
+    private static func find(_ query: String, in tweaks: [Tweak]) async -> [Tweak] {
+        Catalog.search(query, in: tweaks)
     }
 }

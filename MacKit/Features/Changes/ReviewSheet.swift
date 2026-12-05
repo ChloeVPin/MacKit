@@ -83,7 +83,9 @@ struct ReviewSheet: View {
             let failed = session.failedCount
             let verb = session.kind.isUndo ? "undone" : "applied"
             if failed == 0 { return "\(applied) \(applied == 1 ? "change" : "changes") \(verb)" }
-            if applied == 0 { return "Nothing was changed" }
+            if applied == 0 {
+                return session.kind.isUndo ? "Couldn't finish undoing changes" : "Couldn't finish applying changes"
+            }
             return "\(applied) \(verb), \(failed) didn't go through"
         }
     }
@@ -98,7 +100,7 @@ struct ReviewSheet: View {
             "This only takes a moment."
         case .finished:
             if session.failedCount > 0 {
-                "The ones that didn't go through were left as they were."
+                "See the failed settings below for details."
             } else if session.kind.isUndo {
                 "Everything is back the way it was."
             } else {

@@ -201,6 +201,8 @@ struct InstalledAppsView: View {
                 // Without the list, MacKit can't tell which apps are installed,
                 // so "nothing installed" would be wrong.
                 StoreLoadFailure(message: message)
+            } else if !store.hasScannedInstalled {
+                PageLoading(label: "Checking installed apps")
             } else if apps.isEmpty {
                 EmptyState(
                     symbol: "square.dashed",
@@ -213,13 +215,13 @@ struct InstalledAppsView: View {
                 }
                 let current = apps.filter { !store.hasUpdate($0) }
                 if !current.isEmpty {
-                    list(updates.isEmpty ? "On This Mac" : "Up to Date", current)
+                    list("On This Mac", current)
                 }
             }
         }
         .task {
+            if store.hasScannedInstalled { await store.refreshInstalled() }
             await store.loadIfNeeded()
-            store.refreshInstalled()
         }
     }
 
@@ -315,6 +317,10 @@ struct AppDetailView: View {
 
             if store.isInstalled(app) {
                 HStack(spacing: Space.s) {
+                    if app.updatesItself, store.hasCatalogUpdate(app), !store.isBusy(app) {
+                        Button("Update from MacKit") { store.install(app) }
+                            .buttonStyle(PillButtonStyle(isLarge: true))
+                    }
                     Button("Show in Finder") { store.showInFinder(app) }
                         .buttonStyle(PillButtonStyle(isLarge: true))
                     Button("Move to Trash") {
@@ -645,7 +651,11 @@ struct GetButton: View {
                 .accessibilityLabel("Retry installing \(app.name)")
                 .accessibilityHint(message)
             case nil:
-                if store.hasUpdate(app) {
+                if !store.hasScannedInstalled {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Checking \(app.name)")
+                } else if store.hasUpdate(app) {
                     Button("Update") { store.install(app) }
                         .buttonStyle(PillButtonStyle(isTinted: true, isLarge: isLarge, width: width))
                         .accessibilityLabel("Update \(app.name)")

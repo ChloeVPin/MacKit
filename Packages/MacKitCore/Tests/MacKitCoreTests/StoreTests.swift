@@ -183,6 +183,58 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: "/Volumes/Pretend"))
     }
 
+    @Test func `an app that starts during an update keeps its installed copy`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installer = try installer()
+        let zip = root.appending(path: "update.zip")
+        let original = try makeApp(version: "1.0").appending(path: "Inner/Pretend.app")
+        let target = installer.applications.appending(path: "Pretend.app")
+        try FileManager.default.copyItem(at: original, to: target)
+        try run("/usr/bin/ditto", "-c", "-k", try makeApp(version: "2.0").path(percentEncoded: false), zip.path(percentEncoded: false))
+
+        let update = app(zip, checksum: nil)
+        let checks = Mutex(0)
+        await #expect(throws: InstallError.appIsRunning("Pretend")) {
+            try await installer.install(update, onStage: { _ in }) { targets in
+                #expect(targets.map(\.lastPathComponent) == ["Pretend.app"])
+                return checks.withLock { count in
+                    count += 1
+                    return count == 2 ? "Pretend" : nil
+                }
+            }
+        }
+        #expect(installer.installedVersion(of: update) == "1.0")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: installer.applications.path) == ["Pretend.app"])
+    }
+
+    @Test func `a native update that finishes during staging or a stale download keeps the newer copy`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installer = try installer()
+        let zip = root.appending(path: "update.zip")
+        let original = try makeApp(version: "1.0").appending(path: "Inner/Pretend.app")
+        let target = installer.applications.appending(path: "Pretend.app")
+        try FileManager.default.copyItem(at: original, to: target)
+        try run("/usr/bin/ditto", "-c", "-k", try makeApp(version: "2.0").path(percentEncoded: false), zip.path(percentEncoded: false))
+        let newerInfo = try makeApp(version: "3.0").appending(path: "Inner/Pretend.app/Contents/Info.plist")
+        let info = try Data(contentsOf: newerInfo)
+        let update = app(zip, checksum: nil)
+
+        await #expect(throws: InstallError.installedCopyChanged) {
+            try await installer.install(update, onStage: { stage in
+                if stage == .installing {
+                    try? info.write(to: target.appending(path: "Contents/Info.plist"), options: .atomic)
+                }
+            }, runningBundle: { _ in nil })
+        }
+        #expect(installer.installedVersion(of: update) == "3.0")
+
+        await #expect(throws: InstallError.olderDownload("Pretend")) {
+            try await installer.install(update, onStage: { _ in }, runningBundle: { _ in nil })
+        }
+        #expect(installer.installedVersion(of: update) == "3.0")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: installer.applications.path) == ["Pretend.app"])
+    }
+
     @Test func `a download without the app in it fails cleanly`() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let installer = try installer()

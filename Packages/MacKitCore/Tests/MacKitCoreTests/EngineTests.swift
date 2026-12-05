@@ -436,6 +436,18 @@ private func tweak(_ id: String) -> Tweak {
 }
 
 @Suite struct ApplyTests {
+    @Test func `invalid options leave saved preferences alone`() async throws {
+        let (engine, system) = makeEngine()
+        let size = tweak("dock.size")
+        try system.set(.int(72), for: "tilesize", in: .app("com.apple.dock"))
+
+        let changes = await engine.apply(engine.plan([(size, "=invalid")]))
+
+        #expect(changes.first?.outcome == .failed(.unavailableSettingValue))
+        #expect(await engine.state(of: size) == .option("=72"))
+        #expect(system.commandsRun.isEmpty)
+    }
+
     @Test func `applied changes restart only what they need`() async {
         let (engine, system) = makeEngine()
         _ = await engine.apply(engine.plan([(tweak("dock.autohide"), "on"), (tweak("text.autocorrect"), "off")]))

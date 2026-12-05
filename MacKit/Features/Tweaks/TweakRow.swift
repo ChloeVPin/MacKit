@@ -55,7 +55,7 @@ struct TweakRow: View {
             }
 
             control
-                .disabled(model.isLocked(tweak))
+                .disabled(!model.isLoaded || model.isLocked(tweak))
 
             if style == .list {
                 Image(systemName: "chevron.right")
@@ -199,14 +199,20 @@ private struct NumberControl: View {
                     set: { new in
                         let previous = dragged.map(input.snapped) ?? stored
                         dragged = new
-                        // Only tell the model when the stepped value moves on.
-                        if input.snapped(new) != previous { model.setNumber(new, for: tweak, input) }
+                        if !isDragging, input.snapped(new) != previous {
+                            model.setNumber(new, for: tweak, input)
+                        }
                     }
                 ),
                 in: input.range,
                 onEditingChanged: { isEditing in
                     isDragging = isEditing
-                    if !isEditing { dragged = nil }
+                    if !isEditing {
+                        if let dragged, input.snapped(dragged) != stored {
+                            model.setNumber(dragged, for: tweak, input)
+                        }
+                        dragged = nil
+                    }
                 }
             )
             // Arrow keys and Undo change the value without a drag.

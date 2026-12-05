@@ -21,8 +21,13 @@ public struct SystemPreferenceStore: PreferenceStoring {
         case .file(let url):
             raw = (NSDictionary(contentsOf: url)?[topKey]).map { $0 as CFPropertyList }
         }
+        guard let raw = Self.leaf(in: raw, path: path, key: key) else { return nil }
+        return PreferenceValue(propertyList: raw)
+    }
+
+    private static func leaf(in raw: CFPropertyList?, path: [String], key: String) -> CFPropertyList? {
         guard let raw else { return nil }
-        guard !path.isEmpty else { return PreferenceValue(propertyList: raw) }
+        guard !path.isEmpty else { return raw }
 
         var current: Any = raw
         for step in path.dropFirst() {
@@ -30,7 +35,7 @@ public struct SystemPreferenceStore: PreferenceStoring {
             current = next
         }
         guard let dictionary = current as? NSDictionary, let leaf = dictionary[key] else { return nil }
-        return PreferenceValue(propertyList: leaf as CFPropertyList)
+        return leaf as CFPropertyList
     }
 
     public func set(_ value: PreferenceValue?, for key: String, path: [String], in domain: PreferenceDomain) throws(SystemError) {
@@ -47,6 +52,15 @@ public struct SystemPreferenceStore: PreferenceStoring {
             CFPreferencesSetValue(key as CFString, value?.propertyList, name, user, host)
         }
         guard CFPreferencesSynchronize(name, user, host) else {
+            throw .preferenceWriteFailed(domain: domain.commandLineName, key: key)
+        }
+        let stored = CFPreferencesCopyValue((path.first ?? key) as CFString, name, user, host)
+        switch (value, Self.leaf(in: stored, path: path, key: key)) {
+        case (nil, nil):
+            return
+        case let (expected?, actual?) where PreferenceValue(propertyList: actual).map(expected.matches) == true:
+            return
+        default:
             throw .preferenceWriteFailed(domain: domain.commandLineName, key: key)
         }
     }

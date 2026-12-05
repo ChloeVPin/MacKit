@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Foundation
 import Synchronization
@@ -18,6 +19,9 @@ public enum InstallError: Error, Hashable, Sendable {
     /// macOS doesn't trust the app: it isn't signed by an identified
     /// developer and checked by Apple.
     case notTrusted(String)
+    case appIsRunning(String)
+    case installedCopyChanged
+    case olderDownload(String)
     case copyFailed(String)
     case cancelled
 
@@ -28,6 +32,9 @@ public enum InstallError: Error, Hashable, Sendable {
         case .unsupportedDownload: "This download is in a format MacKit can't open."
         case .appNotFound(let name): "The download didn't contain \(name)."
         case .notTrusted(let name): "macOS couldn't confirm \(name) comes from an identified developer, so it wasn't installed."
+        case .appIsRunning(let name): "Quit \(name), then try the update again."
+        case .installedCopyChanged: "The installed app changed while MacKit was preparing the download. Reload the app list before trying again."
+        case .olderDownload(let name): "The download is older than the copy of \(name) already installed."
         case .copyFailed(let message): "Couldn't put the app in Applications. \(message)"
         case .cancelled: "Cancelled."
         }
@@ -63,14 +70,38 @@ public struct AppInstaller: Sendable {
     /// The version of the copy in Applications, or `nil` if there isn't one.
     public func installedVersion(of app: StoreApp) -> String? {
         guard let url = installedURL(of: app) else { return nil }
+        return Self.bundleVersion(at: url)?.display
+    }
+
+    private struct BundleVersion: Equatable {
+        let release: String?
+        let build: String?
+
+        var display: String { release ?? build ?? "" }
+    }
+
+    private static func bundleVersion(at url: URL) -> BundleVersion? {
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return nil }
         let info = NSDictionary(contentsOf: url.appending(path: "Contents/Info.plist"))
-        return (info?["CFBundleShortVersionString"] as? String) ?? (info?["CFBundleVersion"] as? String) ?? ""
+        return BundleVersion(
+            release: info?["CFBundleShortVersionString"] as? String,
+            build: info?["CFBundleVersion"] as? String
+        )
     }
 
     // MARK: Installing
 
     @concurrent
     public func install(_ app: StoreApp, onStage: @escaping @Sendable (InstallStage) -> Void) async throws(InstallError) {
+        try await install(app, onStage: onStage, runningBundle: Self.runningBundle)
+    }
+
+    @concurrent
+    func install(
+        _ app: StoreApp,
+        onStage: @escaping @Sendable (InstallStage) -> Void,
+        runningBundle: @MainActor @Sendable ([URL]) -> String?
+    ) async throws(InstallError) {
         let files = FileManager.default
         guard !app.bundles.isEmpty, app.bundles.allSatisfy(\.isSafe) else {
             throw .copyFailed("The app's bundle name isn't safe to install.")
@@ -78,6 +109,12 @@ public struct AppInstaller: Sendable {
         guard files.isWritableFile(atPath: applications.path(percentEncoded: false)) else {
             throw .copyFailed("Your Mac account doesn't have permission to change the Applications folder. Sign in to an administrator account to install apps.")
         }
+        let targets = app.bundles.map { applications.appending(path: $0.installedName, directoryHint: .isDirectory) }
+        let versionsBeforeDownload = targets.map(Self.bundleVersion)
+        let existingTargets = zip(targets, versionsBeforeDownload).compactMap { target, version in
+            version == nil ? nil : target
+        }
+        if !existingTargets.isEmpty, let name = await runningBundle(existingTargets) { throw .appIsRunning(name) }
 
         let work = files.temporaryDirectory.appending(path: "MacKit-\(UUID().uuidString)", directoryHint: .isDirectory)
         do {
@@ -125,14 +162,19 @@ public struct AppInstaller: Sendable {
         defer {
             for item in stagedBundles { Self.removeCleanly(item.staged) }
         }
-        for bundle in app.bundles {
+        for (bundle, target) in zip(app.bundles, targets) {
             guard let source = Self.find(bundle.source, in: contents) else { throw .appNotFound(bundle.source) }
             try Self.verifySafeBundle(at: source, inside: contents, name: bundle.installedName)
             let staged = try await stage(source, as: bundle.installedName, quarantine: quarantine)
-            let target = applications.appending(path: bundle.installedName, directoryHint: .isDirectory)
             stagedBundles.append((staged, target))
         }
+        if !existingTargets.isEmpty, let name = await runningBundle(existingTargets) { throw .appIsRunning(name) }
         if Task.isCancelled { throw .cancelled }
+        guard targets.map(Self.bundleVersion) == versionsBeforeDownload else { throw .installedCopyChanged }
+        if let old = versionsBeforeDownload[0], let staged = stagedBundles.first,
+           let new = Self.bundleVersion(at: staged.staged), isVersion(old.display, newerThan: new.display) {
+            throw .olderDownload(app.name)
+        }
 
         var replaced: [(target: URL, trashed: URL?)] = []
         do {
@@ -158,6 +200,24 @@ public struct AppInstaller: Sendable {
             }
             throw .copyFailed(error.localizedDescription)
         }
+    }
+
+    @MainActor
+    private static func runningBundle(_ targets: [URL]) -> String? {
+        guard !targets.isEmpty else { return nil }
+        let running = NSWorkspace.shared.runningApplications
+        for target in targets {
+            let path = target.resolvingSymlinksInPath().standardizedFileURL.path
+            let bundleID = Bundle(url: target)?.bundleIdentifier
+            if let match = running.first(where: { app in
+                guard !app.isTerminated else { return false }
+                if let bundleID, app.bundleIdentifier == bundleID { return true }
+                return app.bundleURL?.resolvingSymlinksInPath().standardizedFileURL.path == path
+            }) {
+                return match.localizedName ?? target.deletingPathExtension().lastPathComponent
+            }
+        }
+        return nil
     }
 
     /// Moves the installed copy to the Trash.
