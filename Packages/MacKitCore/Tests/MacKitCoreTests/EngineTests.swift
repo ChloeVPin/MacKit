@@ -436,6 +436,25 @@ private func tweak(_ id: String) -> Tweak {
 }
 
 @Suite struct ApplyTests {
+    @Test func `a value the setting can't hold fails and changes nothing`() async throws {
+        let (engine, system) = makeEngine()
+        let size = tweak("dock.size")
+        try system.set(.int(72), for: "tilesize", in: .app("com.apple.dock"))
+
+        let results = await engine.apply(engine.plan([(size, "=invalid")]))
+        #expect(results.map(\.outcome) == [.failed(.unavailableValue)])
+        #expect(await engine.state(of: size) == .option("=72"))
+        #expect(system.commandsRun.isEmpty)
+    }
+
+    @Test func `an undo with nothing to run is reported as failed, not done`() async {
+        let (engine, system) = makeEngine()
+        // As in a history file from a version that knew another value.
+        let plan = engine.revertPlan([(tweak("security.touch-id-sudo"), .privileged("retired-option"))])
+        #expect(await engine.apply(plan).map(\.outcome) == [.failed(.unavailableValue)])
+        #expect(system.privilegedBatches.isEmpty)
+    }
+
     @Test func `applied changes restart only what they need`() async {
         let (engine, system) = makeEngine()
         _ = await engine.apply(engine.plan([(tweak("dock.autohide"), "on"), (tweak("text.autocorrect"), "off")]))

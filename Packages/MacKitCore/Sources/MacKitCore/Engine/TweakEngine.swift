@@ -87,6 +87,7 @@ public struct TweakEngine: Sendable {
         return states
     }
 
+    @concurrent
     public func state(of tweak: Tweak) async -> TweakState {
         if tweak.requiresBattery {
             let output = try? await system.commands.run(Self.batteryProbe)
@@ -200,7 +201,9 @@ public struct TweakEngine: Sendable {
     }
 
     private func operations(for tweak: Tweak, option: TweakOption.ID) -> [Operation] {
-        switch tweak.mechanism {
+        // Without this, a value the setting can't hold would remove its keys.
+        guard tweak.option(option) != nil || tweak.entry(option) != nil else { return [] }
+        return switch tweak.mechanism {
         case .preferences(let bindings):
             bindings.flatMap {
                 Self.preferenceOperations(domain: $0.domain, path: $0.path, key: $0.key, value: $0.values[option] ?? tweak.entry(option))
@@ -258,7 +261,7 @@ public struct TweakEngine: Sendable {
 
         for change in plan.changes where !change.isPrivileged {
             onProgress(change.id, .running)
-            let result = applyUnprivileged(change)
+            let result = await applyUnprivileged(change)
             results[change.id] = result
             onProgress(change.id, .finished(result.outcome))
         }
@@ -315,7 +318,12 @@ public struct TweakEngine: Sendable {
         return plan.changes.compactMap { results[$0.id] }
     }
 
-    private func applyUnprivileged(_ change: PlannedChange) -> ChangeResult {
+    @concurrent
+    private func applyUnprivileged(_ change: PlannedChange) async -> ChangeResult {
+        // Nothing to run is not the same as done.
+        guard !change.operations.isEmpty else {
+            return ChangeResult(change: change, snapshot: nil, outcome: .failed(.unavailableValue))
+        }
         let before = unprivilegedSnapshot(of: change.tweak)
         var completed: [Operation] = []
         do {
@@ -350,6 +358,7 @@ public struct TweakEngine: Sendable {
 
     // MARK: Snapshots
 
+    @concurrent
     private func snapshot(of tweak: Tweak) async -> Snapshot? {
         if case .privileged(let setting) = tweak.mechanism {
             return .privileged(await probe(setting.probe, of: tweak))
