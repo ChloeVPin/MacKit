@@ -403,7 +403,8 @@ extension Catalog {
                     [ ! -f \(sudoLocal) ] || { /usr/bin/sed -i '' -E 's/^(auth[[:space:]]+sufficient[[:space:]]+pam_tid\\.so)/#\\1/' \(sudoLocal) && /bin/chmod 444 \(sudoLocal); }
                     """)],
                 ]
-            ))
+            )),
+            caution: "Edits a system file sudo depends on, and isn't fully tested. If sudo stops working, turn this off here."
         ),
         analytics(
             "privacy.analytics", "Share Mac Analytics",

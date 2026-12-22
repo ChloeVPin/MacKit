@@ -91,6 +91,15 @@ private func tweak(_ id: String) -> Tweak {
         print("INSTANT \(all.count { $0.appliesInstantly }) of \(all.count)")
     }
 
+    @Test func `settings that edit how macOS checks passwords carry a caution`() {
+        let editing = Catalog.tweaks(home: home).filter { tweak in
+            guard case .privileged(let setting) = tweak.mechanism else { return false }
+            return setting.commands.values.joined().contains { $0.shellText.contains("/etc/pam.d") }
+        }
+        #expect(editing.map(\.id) == ["security.touch-id-sudo"])
+        #expect(editing.allSatisfy { $0.caution?.isEmpty == false })
+    }
+
     @Test func `every category has tweaks`() {
         let categories = Set(Catalog.tweaks(home: home).map(\.category))
         #expect(categories == Set(TweakCategory.allCases))
