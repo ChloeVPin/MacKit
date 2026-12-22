@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Synchronization
 import Testing
@@ -321,6 +322,78 @@ import Testing
         #expect(AppInstaller.diskImageMessage(in: printed) == "hdiutil: attach failed - no mountable file systems")
         #expect(AppInstaller.diskImageMessage(in: "") == "")
         #expect(InstallError.openFailed("").explanation == "macOS couldn't open the download.")
+    }
+
+    /// Puts version 1.0 in the scratch Applications folder and packs an
+    /// update to 2.0.
+    private func makeUpdate(for installer: AppInstaller) throws -> (update: StoreApp, installed: URL) {
+        let installed = installer.applications.appending(path: "Pretend.app", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: try makeApp(version: "1.0").appending(path: "Inner/Pretend.app"), to: installed)
+        let zip = root.appending(path: "update.zip")
+        try run("/usr/bin/ditto", "-c", "-k", try makeApp(version: "2.0").path(percentEncoded: false), zip.path(percentEncoded: false))
+        return (app(zip, checksum: nil), installed)
+    }
+
+    @Test func `an open app is never moved to the Trash, by an update or by hand`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var installer = try installer()
+        let (update, _) = try makeUpdate(for: installer)
+
+        // Open from the start: nothing is downloaded.
+        installer.openApp = { $0.map(\.lastPathComponent) == ["Pretend.app"] ? "Pretend" : nil }
+        let started = Mutex(false)
+        await #expect(throws: InstallError.appIsOpen("Pretend")) {
+            try await installer.install(update) { _ in started.withLock { $0 = true } }
+        }
+        #expect(!started.withLock { $0 })
+        #expect(throws: InstallError.appIsOpen("Pretend")) { try installer.uninstall(update) }
+
+        // Opened while the update was being prepared.
+        let checks = Mutex(0)
+        installer.openApp = { _ in
+            checks.withLock { count in
+                count += 1
+                return count == 2 ? "Pretend" : nil
+            }
+        }
+        await #expect(throws: InstallError.appIsOpen("Pretend")) {
+            try await installer.install(update) { _ in }
+        }
+        #expect(installer.installedVersion(of: update) == "1.0")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: installer.applications.path(percentEncoded: false)) == ["Pretend.app"])
+    }
+
+    @Test func `the real check finds an open app and ignores a closed one`() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installer = try installer()
+        let closed = try makeApp(version: "1.0").appending(path: "Inner/Pretend.app")
+        #expect(installer.openApp([closed]) == nil)
+        // Finder is always open when someone is logged in. A build machine
+        // may not have it.
+        let finder = URL(filePath: "/System/Library/CoreServices/Finder.app")
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").isEmpty {
+            #expect(installer.openApp([closed, finder]) != nil)
+        }
+    }
+
+    @Test func `a copy that updated itself, or is newer than the download, is kept`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installer = try installer()
+        let (update, installed) = try makeUpdate(for: installer)
+        let newer = try Data(contentsOf: try makeApp(version: "3.0").appending(path: "Inner/Pretend.app/Contents/Info.plist"))
+
+        await #expect(throws: InstallError.installedCopyChanged("Pretend")) {
+            try await installer.install(update) { stage in
+                if stage == .installing { try? newer.write(to: installed.appending(path: "Contents/Info.plist"), options: .atomic) }
+            }
+        }
+        #expect(installer.installedVersion(of: update) == "3.0")
+
+        await #expect(throws: InstallError.olderDownload("Pretend")) {
+            try await installer.install(update) { _ in }
+        }
+        #expect(installer.installedVersion(of: update) == "3.0")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: installer.applications.path(percentEncoded: false)) == ["Pretend.app"])
     }
 
     @Test func `a download without the app in it fails cleanly`() async throws {

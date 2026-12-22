@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Foundation
 import Synchronization
@@ -21,6 +22,13 @@ public enum InstallError: Error, Hashable, Sendable {
     /// macOS doesn't trust the app: it isn't signed by an identified
     /// developer and checked by Apple.
     case notTrusted(String)
+    /// The installed copy is open, and moving it to the Trash would pull it
+    /// out from under itself.
+    case appIsOpen(String)
+    /// Something else, such as the app's own updater, replaced the installed
+    /// copy during the download.
+    case installedCopyChanged(String)
+    case olderDownload(String)
     case copyFailed(String)
     case cancelled
 
@@ -33,6 +41,9 @@ public enum InstallError: Error, Hashable, Sendable {
             message.isEmpty ? "macOS couldn't open the download." : "macOS couldn't open the download. It said: “\(message)”"
         case .appNotFound(let name): "The download didn't contain \(name)."
         case .notTrusted(let name): "macOS couldn't confirm \(name) comes from an identified developer, so it wasn't installed."
+        case .appIsOpen(let name): "\(name) is open. Quit it, then try again."
+        case .installedCopyChanged(let name): "\(name) was updated by something else during the download, so MacKit left it alone."
+        case .olderDownload(let name): "The download is older than the copy of \(name) on this Mac, so it wasn't installed."
         case .copyFailed(let message): "Couldn't put the app in Applications. \(message)"
         case .cancelled: "Cancelled."
         }
@@ -53,6 +64,9 @@ public struct AppInstaller: Sendable {
     public var checksDeveloper: Bool
     /// The tool that opens disk images. Only tests change this.
     var diskImageTool = "/usr/bin/hdiutil"
+    /// The name of the first of these apps that is open, if any is. Only
+    /// tests change this.
+    var openApp: @Sendable ([URL]) -> String? = { Self.openApp(among: $0) }
 
     public init(applications: URL = URL(filePath: "/Applications", directoryHint: .isDirectory), checksDeveloper: Bool = true) {
         self.applications = applications
@@ -69,9 +83,40 @@ public struct AppInstaller: Sendable {
 
     /// The version of the copy in Applications, or `nil` if there isn't one.
     public func installedVersion(of app: StoreApp) -> String? {
-        guard let url = installedURL(of: app) else { return nil }
+        installedURL(of: app).flatMap(Self.version)?.text
+    }
+
+    private struct BundleVersion: Equatable {
+        let release: String?
+        let build: String?
+
+        var text: String { release ?? build ?? "" }
+    }
+
+    /// The version of the app at `url`, or `nil` if there's nothing there.
+    private static func version(at url: URL) -> BundleVersion? {
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return nil }
         let info = NSDictionary(contentsOf: url.appending(path: "Contents/Info.plist"))
-        return (info?["CFBundleShortVersionString"] as? String) ?? (info?["CFBundleVersion"] as? String) ?? ""
+        return BundleVersion(
+            release: info?["CFBundleShortVersionString"] as? String,
+            build: info?["CFBundleVersion"] as? String
+        )
+    }
+
+    private static func openApp(among copies: [URL]) -> String? {
+        let running = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }
+        for copy in copies {
+            let path = copy.resolvingSymlinksInPath().standardizedFileURL.path
+            let identifier = Bundle(url: copy)?.bundleIdentifier
+            // The identifier also finds a copy macOS runs from a hidden
+            // read-only place, whose path is a different one.
+            let match = running.first { app in
+                (identifier != nil && app.bundleIdentifier == identifier)
+                    || app.bundleURL?.resolvingSymlinksInPath().standardizedFileURL.path == path
+            }
+            if let match { return match.localizedName ?? copy.deletingPathExtension().lastPathComponent }
+        }
+        return nil
     }
 
     // MARK: Installing
@@ -85,6 +130,11 @@ public struct AppInstaller: Sendable {
         guard files.isWritableFile(atPath: applications.path(percentEncoded: false)) else {
             throw .copyFailed("Your Mac account doesn't have permission to change the Applications folder. Sign in to an administrator account to install apps.")
         }
+        let targets = app.bundles.map { applications.appending(path: $0.installedName, directoryHint: .isDirectory) }
+        let versionsBefore = targets.map(Self.version)
+        // Checked before the download, so nobody waits for one that can't be
+        // used, and again before anything moves.
+        if let name = openApp(existing(targets)) { throw .appIsOpen(name) }
 
         let work = files.temporaryDirectory.appending(path: "MacKit-\(UUID().uuidString)", directoryHint: .isDirectory)
         do {
@@ -132,14 +182,18 @@ public struct AppInstaller: Sendable {
         defer {
             for item in stagedBundles { Self.removeCleanly(item.staged) }
         }
-        for bundle in app.bundles {
+        for (bundle, target) in zip(app.bundles, targets) {
             guard let source = Self.find(bundle.source, in: contents) else { throw .appNotFound(bundle.source) }
             try Self.verifySafeBundle(at: source, inside: contents, name: bundle.installedName)
             let staged = try await stage(source, as: bundle.installedName, quarantine: quarantine)
-            let target = applications.appending(path: bundle.installedName, directoryHint: .isDirectory)
             stagedBundles.append((staged, target))
         }
         if Task.isCancelled { throw .cancelled }
+        if let name = openApp(existing(targets)) { throw .appIsOpen(name) }
+        guard targets.map(Self.version) == versionsBefore else { throw .installedCopyChanged(app.name) }
+        if let old = versionsBefore[0], let new = Self.version(at: stagedBundles[0].staged), isVersion(old.text, newerThan: new.text) {
+            throw .olderDownload(app.name)
+        }
 
         var replaced: [(target: URL, trashed: URL?)] = []
         do {
@@ -175,15 +229,19 @@ public struct AppInstaller: Sendable {
         guard FileManager.default.isWritableFile(atPath: applications.path(percentEncoded: false)) else {
             throw .copyFailed("Your Mac account doesn't have permission to change the Applications folder. Sign in to an administrator account to remove apps.")
         }
-        for bundle in app.bundles {
-            let url = applications.appending(path: bundle.installedName, directoryHint: .isDirectory)
-            guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { continue }
+        let copies = existing(app.bundles.map { applications.appending(path: $0.installedName, directoryHint: .isDirectory) })
+        if let name = openApp(copies) { throw .appIsOpen(name) }
+        for url in copies {
             do {
                 try FileManager.default.trashItem(at: url, resultingItemURL: nil)
             } catch {
                 throw .copyFailed(error.localizedDescription)
             }
         }
+    }
+
+    private func existing(_ copies: [URL]) -> [URL] {
+        copies.filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
     }
 
     private func stage(_ source: URL, as name: String, quarantine: String) async throws(InstallError) -> URL {
