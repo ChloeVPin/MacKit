@@ -4,14 +4,32 @@
 #   Tools/make-dmg.sh <path to MacKit.app> <output.dmg>
 #
 # The image is checked after it's made: it has to pass hdiutil's own
-# verification, and the app inside has to keep a valid signature.
+# verification, and the app inside has to keep a valid signature. An app
+# signed for debugging, or without the Hardened Runtime, is refused: either
+# one lets other programs on the Mac reach into MacKit.
 set -euo pipefail
 
 app="${1:?path to MacKit.app}"
 dmg="${2:?output .dmg path}"
 
+# Fails unless the app is signed the way a release has to be.
+check_signature() {
+    local signature entitlements
+    codesign --verify --deep --strict "$1"
+    signature="$(codesign -dv "$1" 2>&1)"
+    if ! grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\(([a-z-]+,)*runtime[,)]' <<<"$signature"; then
+        echo "$1 is signed without the Hardened Runtime. Build it with the Release configuration." >&2
+        return 1
+    fi
+    entitlements="$(codesign -d --entitlements - --xml "$1" 2>/dev/null)"
+    if grep -q 'com\.apple\.security\.get-task-allow' <<<"$entitlements"; then
+        echo "$1 carries the debugging entitlement get-task-allow. Build it with the Release configuration." >&2
+        return 1
+    fi
+}
+
 [ -d "$app" ] || { echo "No app at $app" >&2; exit 1; }
-codesign --verify --deep --strict "$app"
+check_signature "$app"
 
 stage="$(mktemp -d)"
 mount=""
@@ -35,7 +53,7 @@ hdiutil create -quiet -volname "MacKit" -srcfolder "$stage" -fs APFS -format ULF
 hdiutil verify -quiet "$dmg"
 mount="$(mktemp -d)"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$dmg"
-codesign --verify --deep --strict "$mount/MacKit.app"
+check_signature "$mount/MacKit.app"
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$mount/MacKit.app/Contents/Info.plist")"
 hdiutil detach -quiet "$mount"
 rmdir "$mount" 2>/dev/null || true
