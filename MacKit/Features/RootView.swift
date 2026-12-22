@@ -1,18 +1,6 @@
 import MacKitCore
 import SwiftUI
 
-/// The sidebar search field is AppKit's, which `focusEffectDisabled` doesn't
-/// reach, so its ring is turned off on the field itself.
-@MainActor private func hideSearchFocusRing() {
-    func visit(_ view: NSView) {
-        if let field = view as? NSSearchField { field.focusRingType = .none }
-        view.subviews.forEach(visit)
-    }
-    for window in NSApp.windows {
-        if let frame = window.contentView?.superview { visit(frame) }
-    }
-}
-
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var isSearchFocused: Bool
@@ -45,11 +33,7 @@ struct RootView: View {
             isSearchFocused = false
             try? await Task.sleep(for: .milliseconds(50))
             NSApp.keyWindow?.makeFirstResponder(nil)
-            hideSearchFocusRing()
         }
-        // No colored outline around whatever was clicked last. Selection and
-        // the text cursor already show where you are.
-        .focusEffectDisabled()
         .navigationTitle(model.destination.title)
         .toolbar(removing: .title)
         .sheet(item: $model.review) { session in
