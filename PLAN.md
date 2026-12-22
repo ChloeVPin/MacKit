@@ -68,7 +68,7 @@ The first pass showed raw keys, Terminal commands, and an always-open inspector.
 - Suggested, not done: rename the sidebar's "App Store" heading (it suggests the Mac App Store), share one Increase Contrast border helper, confirm before moving an app to the Trash.
 
 **Not done**
-- Signing and notarization. There is no Developer ID, so builds are ad-hoc signed and macOS asks for "Open Anyway" on first launch. The bundle ID `dev.mackit.MacKit` is a placeholder and the name is unchecked.
+- Signing and notarization. There is no Developer ID, so builds are ad-hoc signed and macOS asks for "Open Anyway" on first launch. The name is unchecked.
 - Most writes are verified only against the fake. Reads were verified on macOS 27.2 (`LiveProbeTests`); the live-apply set above was flipped and restored on a real Mac (`LiveApplyTests`).
 - Administrator path: `LiveAdminTests` covers pmset and a root-owned preference file, and the README reports those as tested on a real system. Touch ID for sudo is not confirmed end to end. launchctl sharing services and protected app containers (Full Disk Access) have not been written for real.
 - Settings still not applied live: see the Live apply entry above.

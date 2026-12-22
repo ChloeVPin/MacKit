@@ -24,10 +24,7 @@ nonisolated struct LiveStoreBackend: StoreBackend {
     private let installer = AppInstaller()
     private let icons = IconLoader()
 
-    private var folder: URL {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        return caches.appending(path: "dev.mackit.MacKit/Store", directoryHint: .isDirectory)
-    }
+    private var folder: URL { AppIdentity.storeCache() }
 
     @concurrent
     func apps(cachedOnly: Bool) async throws -> [StoreApp] {

@@ -81,6 +81,8 @@ final class AppModel {
 
     /// The model wired to the real system.
     static func live() -> AppModel {
+        // Before the window opens, so it finds its size and place.
+        AppIdentity.carryOver()
         let home = FileManager.default.homeDirectoryForCurrentUser
         let system = SystemAccess(
             preferences: SystemPreferenceStore(),

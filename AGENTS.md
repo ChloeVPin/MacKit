@@ -44,4 +44,4 @@ Read `PLAN.md` before doing anything, especially "Where things stand". It record
 - No Apple Developer account, so administrator changes use the system password prompt, not a privileged helper.
 - The store uses Homebrew Cask's public list for data and installs apps itself. It does not run `brew`.
 - Every store app shows a logo; apps with none found get a colored initial tile.
-- Bundle ID `dev.mackit.MacKit` is a placeholder.
+- Bundle ID `com.chloe.mackit` since 0.1.2. It was `dev.mackit.MacKit` before; `AppIdentity` carries that version's settings over.
