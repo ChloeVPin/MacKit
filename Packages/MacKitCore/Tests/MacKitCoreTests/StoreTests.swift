@@ -85,15 +85,20 @@ import Testing
 @Suite(.serialized) struct InstallerTests {
     private let root = FileManager.default.temporaryDirectory.appending(path: "MacKitTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    private func run(_ tool: String, _ arguments: String...) throws {
+    private func exitStatus(_ tool: String, _ arguments: [String]) throws -> Int32 {
         let process = Process()
         process.executableURL = URL(filePath: tool)
         process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
-        try #require(process.terminationStatus == 0, "\(tool) failed")
+        return process.terminationStatus
+    }
+
+    private func run(_ tool: String, _ arguments: String...) throws {
+        try #require(try exitStatus(tool, arguments) == 0, "\(tool) failed")
     }
 
     /// Makes `Pretend.app` at the given version and returns its folder.
@@ -181,6 +186,141 @@ import Testing
         try await installer.install(app(image, checksum: nil)) { _ in }
         #expect(installer.installedVersion(of: app(image, checksum: nil)) == "3.0")
         #expect(!FileManager.default.fileExists(atPath: "/Volumes/Pretend"))
+    }
+
+    /// Packs `Pretend.app` into a disk image.
+    private func makeImage(version: String) throws -> URL {
+        let image = root.appending(path: "pretend-\(version).dmg")
+        try run("/usr/bin/hdiutil", "create", "-srcfolder", try makeApp(version: version).path(percentEncoded: false),
+                "-volname", "Pretend", "-format", "UDZO", image.path(percentEncoded: false))
+        return image
+    }
+
+    /// Stands in for `hdiutil`: notes each attempt to mount, fails the first
+    /// `failures` of them, and hands everything else to the real tool.
+    private func makeDiskImageTool(failures: Int) throws -> (tool: String, attempts: () -> Int) {
+        let tool = root.appending(path: "hdiutil-stand-in")
+        let log = root.appending(path: "attempts")
+        try Data("""
+        #!/bin/sh
+        if [ "$1" = attach ]; then
+            echo attach >> '\(log.path(percentEncoded: false))'
+            if [ "$(wc -l < '\(log.path(percentEncoded: false))')" -le \(failures) ]; then
+                echo "hdiutil: WARNING: 'hdiutil attach' is deprecated." >&2
+                echo "hdiutil: attach failed - Resource temporarily unavailable" >&2
+                exit 1
+            fi
+        fi
+        exec /usr/bin/hdiutil "$@"
+        """.utf8).write(to: tool)
+        chmod(tool.path(percentEncoded: false), 0o755)
+        return (tool.path(percentEncoded: false), {
+            ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").count
+        })
+    }
+
+    @Test func `a disk image that won't open the first time is tried once more`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var installer = try installer()
+        let image = try makeImage(version: "4.0")
+        let standIn = try makeDiskImageTool(failures: 1)
+        installer.diskImageTool = standIn.tool
+
+        try await installer.install(app(image, checksum: nil)) { _ in }
+        #expect(installer.installedVersion(of: app(image, checksum: nil)) == "4.0")
+        #expect(standIn.attempts() == 2)
+    }
+
+    @Test func `a disk image that never opens reports what macOS said`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var installer = try installer()
+        let image = try makeImage(version: "4.0")
+        let standIn = try makeDiskImageTool(failures: .max)
+        installer.diskImageTool = standIn.tool
+
+        let expected = InstallError.openFailed("hdiutil: attach failed - Resource temporarily unavailable")
+        await #expect(throws: expected) {
+            try await installer.install(app(image, checksum: nil)) { _ in }
+        }
+        #expect(standIn.attempts() == 2)
+        #expect(expected.explanation.contains("Resource temporarily unavailable"))
+        #expect(!expected.explanation.contains("format"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: installer.applications.path(percentEncoded: false)).isEmpty)
+    }
+
+    @Test func `a disk image with a licence agreement installs and stays quarantined`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installer = try installer()
+        let source = try makeApp(version: "5.0")
+        // A read-only file can't be marked after it's copied, so it only
+        // carries the mark if the opened image did.
+        let readOnly = source.appending(path: "Inner/Pretend.app/Contents/read-only.txt")
+        try Data("x".utf8).write(to: readOnly)
+        chmod(readOnly.path(percentEncoded: false), 0o444)
+        let image = root.appending(path: "licensed.dmg")
+        try run("/usr/bin/hdiutil", "create", "-srcfolder", source.path(percentEncoded: false),
+                "-volname", "Pretend", "-format", "UDZO", image.path(percentEncoded: false))
+
+        let words = ["English", "Agree", "Disagree", "Print", "Save", "Agree to continue.", "Licence", "Can't save.", "Can't print."]
+        func resource(_ data: Data) -> [[String: Any]] { [["Attributes": "0x0000", "Data": data, "ID": "5000", "Name": "English"]] }
+        let agreement: [String: Any] = [
+            "LPic": resource(Data([0, 0, 0, 1, 0, 0, 0, 0, 0, 0])),
+            "STR#": resource(words.reduce(into: Data([0, UInt8(words.count)])) { $0 += [UInt8($1.utf8.count)] + $1.utf8 }),
+            "TEXT": resource(Data("A pretend licence.".utf8)),
+        ]
+        let resources = root.appending(path: "licence.plist")
+        try (agreement as NSDictionary).write(to: resources)
+        try run("/usr/bin/hdiutil", "udifrez", "-xml", resources.path(percentEncoded: false), "", image.path(percentEncoded: false))
+        // The image really does refuse to open on its own.
+        let mount = root.appending(path: "mount", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
+        #expect(try exitStatus("/usr/bin/hdiutil", [
+            "attach", image.path(percentEncoded: false), "-nobrowse", "-readonly", "-mountpoint", mount.path(percentEncoded: false),
+        ]) != 0)
+
+        try await installer.install(app(image, checksum: nil)) { _ in }
+        #expect(installer.installedVersion(of: app(image, checksum: nil)) == "5.0")
+        try run("/usr/bin/xattr", "-p", "com.apple.quarantine",
+                installer.applications.appending(path: "Pretend.app/Contents/read-only.txt").path(percentEncoded: false))
+        #expect(!FileManager.default.fileExists(atPath: "/Volumes/Pretend"))
+    }
+
+    @Test func `only a file MacKit doesn't recognize is blamed on its format`() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let installer = try installer()
+
+        let unknown = root.appending(path: "unknown")
+        try Data(repeating: 0x41, count: 4096).write(to: unknown)
+        await #expect(throws: InstallError.unsupportedDownload) {
+            try await installer.install(app(unknown, checksum: nil)) { _ in }
+        }
+
+        // A disk image with damaged contents.
+        let image = try makeImage(version: "6.0")
+        let handle = try FileHandle(forUpdating: image)
+        try handle.seek(toOffset: 3000)
+        try handle.write(contentsOf: Data(repeating: 0x58, count: 64))
+        try handle.close()
+        await #expect(throws: InstallError.openFailed("hdiutil: attach failed - image data corrupted")) {
+            try await installer.install(app(image, checksum: nil)) { _ in }
+        }
+
+        let zip = root.appending(path: "damaged.zip")
+        try Data([0x50, 0x4B, 0x03, 0x04, 0x41, 0x41]).write(to: zip)
+        await #expect(throws: InstallError.openFailed("ditto: Couldn't read pkzip local header")) {
+            try await installer.install(app(zip, checksum: nil)) { _ in }
+        }
+    }
+
+    @Test func `the message is picked out of everything hdiutil prints`() {
+        let printed = """
+        Checksumming disk image (Apple_APFS : 4)…
+        hdiutil: WARNING: 'hdiutil attach' is deprecated.
+        hdiutil: attach failed - no mountable file systems
+        """
+        #expect(AppInstaller.diskImageMessage(in: printed) == "hdiutil: attach failed - no mountable file systems")
+        #expect(AppInstaller.diskImageMessage(in: "") == "")
+        #expect(InstallError.openFailed("").explanation == "macOS couldn't open the download.")
     }
 
     @Test func `a download without the app in it fails cleanly`() async throws {

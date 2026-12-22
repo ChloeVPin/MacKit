@@ -14,6 +14,9 @@ public enum InstallError: Error, Hashable, Sendable {
     /// The file isn't the one the catalog describes.
     case checksumMismatch
     case unsupportedDownload
+    /// The format is one MacKit knows, but the tool that opens it failed.
+    /// Carries what the tool said.
+    case openFailed(String)
     case appNotFound(String)
     /// macOS doesn't trust the app: it isn't signed by an identified
     /// developer and checked by Apple.
@@ -26,6 +29,8 @@ public enum InstallError: Error, Hashable, Sendable {
         case .downloadFailed(let message): "The download didn't finish. \(message)"
         case .checksumMismatch: "The download doesn't match what its maker published, so it wasn't installed."
         case .unsupportedDownload: "This download is in a format MacKit can't open."
+        case .openFailed(let message):
+            message.isEmpty ? "macOS couldn't open the download." : "macOS couldn't open the download. It said: “\(message)”"
         case .appNotFound(let name): "The download didn't contain \(name)."
         case .notTrusted(let name): "macOS couldn't confirm \(name) comes from an identified developer, so it wasn't installed."
         case .copyFailed(let message): "Couldn't put the app in Applications. \(message)"
@@ -46,6 +51,8 @@ public struct AppInstaller: Sendable {
     /// Whether macOS has to confirm the developer before the app is
     /// installed. Only tests turn this off.
     public var checksDeveloper: Bool
+    /// The tool that opens disk images. Only tests change this.
+    var diskImageTool = "/usr/bin/hdiutil"
 
     public init(applications: URL = URL(filePath: "/Applications", directoryHint: .isDirectory), checksDeveloper: Bool = true) {
         self.applications = applications
@@ -114,9 +121,9 @@ public struct AppInstaller: Sendable {
 
         onStage(.installing)
         let contents = work.appending(path: "contents", directoryHint: .isDirectory)
-        let mounted = try await Self.open(download, into: contents)
+        let mounted = try await open(download, into: contents, quarantine: quarantine)
         defer {
-            if mounted { Self.runAndWait("/usr/bin/hdiutil", ["detach", contents.path(percentEncoded: false), "-force", "-quiet"]) }
+            if mounted { Self.runAndWait(diskImageTool, ["detach", contents.path(percentEncoded: false), "-force", "-quiet"]) }
         }
         if Task.isCancelled { throw .cancelled }
 
@@ -310,29 +317,89 @@ public struct AppInstaller: Sendable {
 
     /// Makes the download's contents available in `folder`. Returns whether
     /// a disk image was mounted there and needs ejecting afterwards.
-    private static func open(_ file: URL, into folder: URL) async throws(InstallError) -> Bool {
+    private func open(_ file: URL, into folder: URL, quarantine: String) async throws(InstallError) -> Bool {
         let (path, destination) = (file.path(percentEncoded: false), folder.path(percentEncoded: false))
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         } catch {
             throw .copyFailed(error.localizedDescription)
         }
-        switch kind(of: file) {
+        let kind = Self.kind(of: file)
+        switch kind {
         case .zip:
-            let result = await run("/usr/bin/ditto", ["-x", "-k", path, destination])
-            guard result.status == 0 else { throw .unsupportedDownload }
+            let result = await Self.run("/usr/bin/ditto", ["-x", "-k", path, destination])
+            guard result.status == 0 else { throw .openFailed(Self.lastLine(of: result.output)) }
             return false
         case .tar:
-            let result = await run("/usr/bin/tar", ["-xf", path, "-C", destination])
-            guard result.status == 0 else { throw .unsupportedDownload }
+            let result = await Self.run("/usr/bin/tar", ["-xf", path, "-C", destination])
+            guard result.status == 0 else { throw .openFailed(Self.lastLine(of: result.output)) }
             return false
         case .diskImage, nil:
-            // Unknown files get one try as a disk image: some use formats
+            // Unknown files get tried as a disk image too: some use formats
             // without the usual trailer.
-            let result = await run("/usr/bin/hdiutil", ["attach", path, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", destination])
-            guard result.status == 0 else { throw .unsupportedDownload }
+            do {
+                try await attach(file, at: folder, quarantine: quarantine)
+            } catch .openFailed(let message) where kind == nil && message.contains("not recognized") {
+                throw .unsupportedDownload
+            }
             return true
         }
+    }
+
+    /// Mounts a disk image at `folder`.
+    private func attach(_ image: URL, at folder: URL, quarantine: String) async throws(InstallError) {
+        func attempt(_ image: URL) async -> (status: Int32, output: String) {
+            await Self.run(diskImageTool, [
+                "attach", image.path(percentEncoded: false), "-nobrowse", "-readonly", "-noautoopen",
+                "-mountpoint", folder.path(percentEncoded: false),
+            ])
+        }
+
+        var image = image
+        var result = await attempt(image)
+        if result.status != 0, await hasLicense(image) {
+            // `hdiutil` won't mount an image with a licence agreement until
+            // someone types "yes" to it. A converted copy has the same files
+            // and no agreement, which is also how Homebrew opens these.
+            let copy = image.deletingLastPathComponent().appending(path: "without-agreement.cdr")
+            let conversion = await Self.run(diskImageTool, [
+                "convert", image.path(percentEncoded: false), "-format", "UDTO", "-o", copy.path(percentEncoded: false),
+            ])
+            guard conversion.status == 0 else { throw .openFailed(Self.diskImageMessage(in: conversion.output)) }
+            // The copy starts out unmarked, and what's inside takes its mark
+            // from the image.
+            let marked = await Self.run("/usr/bin/xattr", ["-w", "com.apple.quarantine", quarantine, copy.path(percentEncoded: false)])
+            guard marked.status == 0 else { throw .copyFailed("Couldn't mark the download for macOS security checks.") }
+            image = copy
+            result = await attempt(image)
+        }
+        if result.status != 0 {
+            // Mounting can fail for a moment while the Mac is busy with
+            // other disks, and work a second later.
+            do { try await Task.sleep(for: .seconds(1)) } catch { throw .cancelled }
+            result = await attempt(image)
+        }
+        guard result.status == 0 else { throw .openFailed(Self.diskImageMessage(in: result.output)) }
+    }
+
+    /// Whether the disk image asks for a licence agreement before it mounts.
+    private func hasLicense(_ image: URL) async -> Bool {
+        let info = await Self.run(diskImageTool, ["imageinfo", "-plist", image.path(percentEncoded: false)], includingErrors: false)
+        guard info.status == 0 else { return false }
+        let plist = try? PropertyListSerialization.propertyList(from: Data(info.output.utf8), format: nil)
+        let properties = (plist as? [String: Any])?["Properties"] as? [String: Any]
+        return properties?["Software License Agreement"] as? Bool ?? false
+    }
+
+    /// What `hdiutil` said went wrong, without its progress lines and its
+    /// notes about newer commands.
+    static func diskImageMessage(in output: String) -> String {
+        let said = output.split(whereSeparator: \.isNewline).map(String.init)
+        return said.last { $0.hasPrefix("hdiutil: ") && !$0.hasPrefix("hdiutil: WARNING") } ?? lastLine(of: output)
+    }
+
+    private static func lastLine(of output: String) -> String {
+        output.split(whereSeparator: \.isNewline).last.map(String.init) ?? ""
     }
 
     /// Finds a bundle by name, looking a few folders deep. Disk images often
@@ -363,13 +430,13 @@ public struct AppInstaller: Sendable {
 
     // MARK: Running system tools
 
-    private static func run(_ tool: String, _ arguments: [String]) async -> (status: Int32, output: String) {
+    private static func run(_ tool: String, _ arguments: [String], includingErrors: Bool = true) async -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(filePath: tool)
         process.arguments = arguments
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = pipe
+        process.standardError = includingErrors ? pipe : FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
         // `xattr -r` prints a line for every read-only file it can't mark,
         // which for a large app is far more than a pipe holds.
