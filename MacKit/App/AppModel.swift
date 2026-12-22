@@ -41,10 +41,20 @@ final class AppModel {
     private(set) var history: [HistoryRecord] = []
     private(set) var machine: MachineInfo?
     private(set) var isLoaded = false
+    /// Whether macOS lets MacKit into protected apps' settings, as of the
+    /// last time the settings were read.
+    private var hasFullDiskAccess = false
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     /// The value each control shows while its instant change is written.
     private(set) var applying: [Tweak.ID: TweakOption.ID] = [:]
-    @ObservationIgnored private var instantTasks: [Tweak.ID: Task<Void, Never>] = [:]
+    /// The newest choice for each setting that is still being written. The
+    /// identifier tells an older write that it has been replaced.
+    @ObservationIgnored private var instantRequests: [Tweak.ID: (id: UUID, task: Task<Void, Never>)] = [:]
+    /// The last instant write in line. Each one waits for the one before it.
+    @ObservationIgnored private var lastInstantWrite: Task<Void, Never>?
+    /// Counts the writes MacKit has made, so a read that overlapped one can
+    /// tell that its answer is out of date.
+    @ObservationIgnored private var writeCount = 0
     /// The History record that instant changes are currently added to.
     @ObservationIgnored private var instantRecordID: HistoryRecord.ID?
 
@@ -107,8 +117,10 @@ final class AppModel {
             }
         }
         async let loadedStates = engine.states(of: tweaks)
+        async let loadedAccess = readFullDiskAccess()
         async let loadedMachine = MachineInfo.current(using: engine.system.commands)
         states = await loadedStates
+        hasFullDiskAccess = await loadedAccess
         // Settings this Mac doesn't have, such as battery settings on a
         // desktop, are left out rather than shown as unknown.
         tweaks.removeAll { $0.isHardwareDependent && states[$0.id] == .unknown }
@@ -119,9 +131,39 @@ final class AppModel {
     /// Re-reads every setting from the system, for example after the user
     /// changed something in System Settings.
     func refresh() async {
-        states = await engine.states(of: tweaks)
-        // A pending change that now matches the system has nothing left to do.
-        pending = pending.filter { id, option in states[id] != .option(option) }
+        guard isLoaded else { return await load() }
+        var refreshed: [Tweak.ID: TweakState]
+        var access: Bool
+        var count: Int
+        repeat {
+            count = writeCount
+            access = await readFullDiskAccess()
+            refreshed = await engine.states(of: tweaks)
+            // A running review reads everything again when it's done.
+            guard review?.phase != .running else { return }
+        } while count != writeCount
+        hasFullDiskAccess = access
+        show(refreshed)
+    }
+
+    private func show(_ refreshed: [Tweak.ID: TweakState]) {
+        states = refreshed
+        // A pending change that now matches the system has nothing left to
+        // do, unless the setting is about to change again.
+        pending = pending.filter { id, option in applying[id] != nil || states[id] != .option(option) }
+    }
+
+    /// Reads the settings again if Full Disk Access was given or taken away
+    /// while MacKit was in the background. Without it, protected apps'
+    /// settings read as unknown.
+    func refreshAfterAccessChange() async {
+        guard isLoaded, await readFullDiskAccess() != hasFullDiskAccess else { return }
+        await refresh()
+    }
+
+    @concurrent
+    private func readFullDiskAccess() async -> Bool {
+        engine.system.hasFullDiskAccess()
     }
 
     // MARK: Reading state
@@ -192,7 +234,7 @@ final class AppModel {
     /// Whether the setting belongs to an app whose preferences macOS keeps
     /// locked away until MacKit is given Full Disk Access.
     func isLocked(_ tweak: Tweak) -> Bool {
-        tweak.requiresFullDiskAccess && !engine.system.hasFullDiskAccess()
+        isLoaded && tweak.requiresFullDiskAccess && !hasFullDiskAccess
     }
 
     /// Opens the Full Disk Access list in System Settings.
@@ -212,10 +254,11 @@ final class AppModel {
     /// - Parameter staged: Pass `true` to always wait for review, for
     ///   actions that change many settings at once.
     func select(_ option: TweakOption.ID, for tweak: Tweak, staged: Bool = false) {
-        guard !isLocked(tweak) else { return }
+        // Until the Mac has been read there is no "before" to go back to.
+        guard isLoaded, !isLocked(tweak) else { return }
         if tweak.appliesInstantly, !staged, review == nil {
             applyInstantly(option, to: tweak)
-        } else if state(of: tweak) == .option(option) {
+        } else if applying[tweak.id] == nil, state(of: tweak) == .option(option) {
             pending[tweak.id] = nil
         } else {
             pending[tweak.id] = option
@@ -226,11 +269,12 @@ final class AppModel {
 
     private func applyInstantly(_ option: TweakOption.ID, to tweak: Tweak) {
         pending[tweak.id] = nil
-        instantTasks[tweak.id]?.cancel()
+        instantRequests[tweak.id]?.task.cancel()
         // The control shows the new value at once; the write follows.
         applying[tweak.id] = option
 
-        instantTasks[tweak.id] = Task {
+        let id = UUID()
+        let request = Task {
             // A slider reports every point it passes. Wait for it to settle
             // so the setting is written once, where it came to rest.
             if case .number = tweak.input {
@@ -238,22 +282,44 @@ final class AppModel {
             }
             guard !Task.isCancelled else { return }
 
-            let before = label(for: state(of: tweak), of: tweak)
-            if state(of: tweak) != .option(option) {
-                let results = await engine.apply(engine.plan([(tweak, option)]))
-                if let result = results.first, result.outcome.isApplied, let snapshot = result.snapshot {
-                    record(tweak, from: before, to: tweak.label(for: option), snapshot: snapshot)
-                } else if case .failed(let error)? = results.first?.outcome {
-                    errorMessage = "“\(tweak.title)” couldn't be changed. \(error.explanation)"
+            // Writes go one at a time. Changing a setting and changing it
+            // straight back used to leave the first value in place: the first
+            // write was still waiting for the Dock to restart, so the second
+            // compared itself with the old state and found nothing to do.
+            let previous = lastInstantWrite
+            let write = Task {
+                await previous?.value
+                guard instantRequests[tweak.id]?.id == id else { return }
+                await writeInstantly(option, to: tweak)
+                // A newer choice may have replaced this one meanwhile.
+                if instantRequests[tweak.id]?.id == id {
+                    applying[tweak.id] = nil
+                    instantRequests[tweak.id] = nil
                 }
-                states[tweak.id] = await engine.state(of: tweak)
             }
-            // A newer choice may have replaced this one while it was written.
-            if !Task.isCancelled, applying[tweak.id] == option {
-                applying[tweak.id] = nil
-                instantTasks[tweak.id] = nil
-            }
+            lastInstantWrite = write
+            await write.value
         }
+        instantRequests[tweak.id] = (id, request)
+    }
+
+    private func writeInstantly(_ option: TweakOption.ID, to tweak: Tweak) async {
+        guard state(of: tweak) != .option(option) else { return }
+        let before = label(for: state(of: tweak), of: tweak)
+        let result = await engine.apply(engine.plan([(tweak, option)])).first
+        if let result, result.outcome.isApplied, let snapshot = result.snapshot {
+            record(tweak, from: before, to: tweak.label(for: option), snapshot: snapshot)
+        } else if case .failed(let error)? = result?.outcome {
+            errorMessage = "“\(tweak.title)” couldn't be changed. \(error.explanation)"
+        }
+        states[tweak.id] = await engine.state(of: tweak)
+        writeCount += 1
+    }
+
+    /// Waits until every instant change has been written.
+    private func finishInstantWrites() async {
+        for request in Array(instantRequests.values) { await request.task.value }
+        await lastInstantWrite?.value
     }
 
     /// Adds an instant change to History. Changes made within a couple of
@@ -436,6 +502,7 @@ final class AppModel {
     func runReview() async {
         guard let session = review, session.phase == .reviewing else { return }
         withAnimation(Motion.state) { session.phase = .running }
+        await finishInstantWrites()
 
         let results = await engine.apply(session.plan) { id, progress in
             withAnimation(Motion.state) { session.progress[id] = progress }
@@ -466,10 +533,13 @@ final class AppModel {
             }
             // The system moved under any pending change to the same setting.
             for result in applied { pending[result.id] = nil }
+            // What's changed next is a new batch, not part of an undone one.
+            instantRecordID = nil
         }
 
         saveHistory()
-        await refresh()
+        show(await engine.states(of: tweaks))
+        writeCount += 1
         withAnimation(Motion.surface) { session.phase = .finished }
     }
 

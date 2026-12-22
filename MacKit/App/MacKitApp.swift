@@ -11,6 +11,9 @@ struct MacKitApp: App {
             RootView()
                 .environment(model)
                 .frame(minWidth: 820, minHeight: 540)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    Task { await model.refreshAfterAccessChange() }
+                }
                 .task {
                     // "-start discover" opens straight to the store.
                     if UserDefaults.standard.string(forKey: "start") == "discover" { model.go(to: .discover) }

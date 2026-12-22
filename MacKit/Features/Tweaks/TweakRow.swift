@@ -55,7 +55,7 @@ struct TweakRow: View {
             }
 
             control
-                .disabled(model.isLocked(tweak))
+                .disabled(!model.isLoaded || model.isLocked(tweak))
 
             if style == .list {
                 Image(systemName: "chevron.right")
