@@ -9,7 +9,7 @@ Status (2026-11-19): version 0.1.1 is released as an unsigned disk image on GitH
 ## Where things stand
 
 **Built**
-- `MacKitCore` engine: a declarative catalog of 412 settings in 18 categories, state reading, change planning, apply with rollback, exact undo from snapshots, JSON history, live-apply signals, and the app installer. The suite has 87 tests in 22 suites: 77 run by default against an in-memory fake of the system and locally built fake apps; the other 10 are opt-in live or real-data checks gated by environment variables (`MACKIT_LIVE`, `MACKIT_LIVE_APPLY`, `MACKIT_LIVE_ADMIN`, `MACKIT_CASKS`, `MACKIT_DUMP`, and others).
+- `MacKitCore` engine: a declarative catalog of 412 settings in 18 categories, state reading, change planning, apply with rollback, exact undo from snapshots, JSON history, live-apply signals, and the app installer. The suite has 102 tests in 23 suites: 92 run by default against an in-memory fake of the system and locally built fake apps; the other 10 are opt-in live or real-data checks gated by environment variables (`MACKIT_LIVE`, `MACKIT_LIVE_APPLY`, `MACKIT_LIVE_ADMIN`, `MACKIT_CASKS`, `MACKIT_DUMP`, and others).
 - The app: Home (this Mac plus four quick setups), 18 settings pages, search, a review sheet, History with undo, and the store (Discover and Installed).
 - A detail page for every setting: the control and the facts about it. There are no preview pictures. Real macOS screenshots were tried twice (2026-11-16 and 17) and removed at the user's request; the capture briefs and import scripts are parked in `Archive/Captures`, the earlier drawn previews in `Archive/DrawnPreviews`.
 - Quick setups: Developer, Calm Dock, Power Finder, Clean Captures.
@@ -66,6 +66,13 @@ The first pass showed raw keys, Terminal commands, and an always-open inspector.
 - App: opening an app from store search results works; Discard Changes moved to ⌥⌘⌫ so ⌘⌫ stays with text fields; Review and Discard are disabled while the review sheet is open; a failed Move to Trash shows an error instead of offering a Retry that reinstalls; Installed shows the load failure instead of "nothing installed"; Quick Setups wait until the Mac has been read. Wording made consistent ("Customized", "Discard" for pending changes).
 - Repo: `make-dmg.sh` always detaches its image; added `CONTRIBUTING.md` and a bug report form.
 - Suggested, not done: rename the sidebar's "App Store" heading (it suggests the Mac App Store), share one Increase Contrast border helper, confirm before moving an app to the Trash.
+
+**0.1.2 (2026-12-22, not released yet)**
+- Release builds use the Hardened Runtime and no longer carry the debugging entitlement `get-task-allow`. `make-dmg.sh` refuses an app that gets either wrong. No entitlement is needed: running system tools, `do shell script`, and looking up the private calls in `LiveSignals` were each checked in a hardened, ad-hoc signed program. The administrator prompt and Full Disk Access still need a person to check them in the hardened app.
+- The bundle ID is `com.chloe.mackit`. `AppIdentity` copies the old preferences (window size and place) and moves the store's cache on first launch. Undo records live in `Application Support/MacKit` and never depended on it. Full Disk Access doesn't carry over and has to be given again.
+- Installer: a disk image that won't mount gets a second try, one with a licence agreement is converted first (so the agreement isn't shown), and errors carry what the system tool said. An open app is never replaced or moved to the Trash.
+- Instant changes are written one at a time, so changing a setting straight back sticks.
+- Keyboard focus is visible again.
 
 **Not done**
 - Signing and notarization. There is no Developer ID, so builds are ad-hoc signed and macOS asks for "Open Anyway" on first launch. The name is unchecked.
