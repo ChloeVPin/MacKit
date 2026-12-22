@@ -73,6 +73,7 @@ The first pass showed raw keys, Terminal commands, and an always-open inspector.
 - Installer: a disk image that won't mount gets a second try, one with a licence agreement is converted first (so the agreement isn't shown), and errors carry what the system tool said. An open app is never replaced or moved to the Trash.
 - Instant changes are written one at a time, so changing a setting straight back sticks.
 - Keyboard focus is visible again.
+- The review shows each caution in full. Long ones used to be cut short.
 
 **Not done**
 - Signing and notarization. There is no Developer ID, so builds are ad-hoc signed and macOS asks for "Open Anyway" on first launch. The name is unchecked.

@@ -24,14 +24,14 @@ struct ReviewSheet: View {
             .frame(maxHeight: 340)
 
             if session.phase == .reviewing, !notes.isEmpty {
-                VStack(alignment: .leading, spacing: Space.s - 2) {
-                    ForEach(notes, id: \.text) { note in
-                        Label(note.text, systemImage: note.symbol)
-                            .text(.detail)
-                            .foregroundStyle(.secondary)
+                Group {
+                    // A long list scrolls, so the buttons stay on screen.
+                    if notes.count > 5 {
+                        ScrollView { noteList }.frame(height: 150)
+                    } else {
+                        noteList
                     }
                 }
-                .padding(.horizontal, Space.xl + Space.xs)
                 .padding(.top, Space.l)
                 .transition(.opacity)
             }
@@ -125,6 +125,20 @@ struct ReviewSheet: View {
     private struct Note {
         let symbol: String
         let text: String
+    }
+
+    private var noteList: some View {
+        VStack(alignment: .leading, spacing: Space.s - 2) {
+            ForEach(notes, id: \.text) { note in
+                Label(note.text, systemImage: note.symbol)
+                    .text(.detail)
+                    .foregroundStyle(.secondary)
+                    // Without this the sheet cuts a long caution short.
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.xl + Space.xs)
     }
 
     private var notes: [Note] {
