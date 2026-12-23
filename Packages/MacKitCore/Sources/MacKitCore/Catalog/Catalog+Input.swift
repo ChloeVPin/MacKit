@@ -33,7 +33,7 @@ extension Catalog {
 
     static let trackpadAndMouse: [Tweak] = [
         // Point and click
-        trackpad("tap-to-click", "Tap to click", "Tap with one finger instead of pressing down.", "Point and Click", "Clicking",
+        trackpad("tap-to-click", "Tap to click", "", "Point and Click", "Clicking",
                  offOn, stock: "off",
                  also: [PreferenceBinding(.currentHostGlobal, "com.apple.mouse.tapBehavior", ["on": .int(1)], isOptionalOnRead: true)]),
         Tweak(
@@ -61,12 +61,11 @@ extension Catalog {
             ]),
             effect: .logout
         ),
-        .slider("trackpad.speed", "Tracking speed", "How far the pointer moves when you move your finger.",
+        .slider("trackpad.speed", "Tracking speed",
                 in: .trackpad, "Point and Click", .global, "com.apple.trackpad.scaling",
                 NumberInput(0...3, step: 0.125, unit: "×"), stock: 1, effect: .logout),
         Tweak(
             id: "trackpad.click-pressure", title: "Click pressure",
-            summary: "How hard you have to press for a click.",
             category: .trackpad, section: "Point and Click",
             options: [TweakOption("light", "Light"), TweakOption("medium", "Medium"), TweakOption("firm", "Firm")],
             stock: "medium",
@@ -93,11 +92,11 @@ extension Catalog {
         ),
         trackpad("look-up", "Look up with a three-finger tap", "Tap a word with three fingers to define it.", "Point and Click",
                  "TrackpadThreeFingerTapGesture", offOn(2), stock: "off"),
-        trackpad("ignore-with-mouse", "Ignore the trackpad when a mouse is connected", "Turn off the built-in trackpad while you use a mouse.",
+        trackpad("ignore-with-mouse", "Ignore the trackpad when a mouse is connected", "",
                  "Point and Click", "USBMouseStopsTrackpad", offOn(1), stock: "off"),
 
         // Dragging
-        trackpad("tap-drag", "Drag with a double tap", "Double-tap and hold to drag something.", "Dragging", "Dragging", offOn, stock: "off"),
+        trackpad("tap-drag", "Drag with a double tap", "", "Dragging", "Dragging", offOn, stock: "off"),
         trackpad("drag-lock", "Drag lock", "Keep dragging after you lift your finger, until you tap again.", "Dragging", "DragLock", offOn, stock: "off"),
         trackpad("three-finger-drag", "Three-finger drag", "Move windows and select text by sliding three fingers.", "Dragging",
                  "TrackpadThreeFingerDrag", offOn, stock: "off"),
@@ -105,12 +104,12 @@ extension Catalog {
         // Scroll and zoom
         .choice("trackpad.natural-scrolling", "Natural scrolling", "Content follows your fingers. Also applies to a mouse wheel.",
                 in: .trackpad, "Scroll and Zoom", .global, "com.apple.swipescrolldirection", offOn, stock: "on", effect: .logout),
-        trackpad("scrolling", "Two-finger scrolling", "Scroll by sliding two fingers.", "Scroll and Zoom", "TrackpadScroll", offOn, stock: "on"),
-        trackpad("horizontal-scrolling", "Horizontal scrolling", "Scroll sideways as well as up and down.", "Scroll and Zoom",
+        trackpad("scrolling", "Two-finger scrolling", "", "Scroll and Zoom", "TrackpadScroll", offOn, stock: "on"),
+        trackpad("horizontal-scrolling", "Horizontal scrolling", "", "Scroll and Zoom",
                  "TrackpadHorizScroll", offOn, stock: "on"),
         trackpad("inertia", "Scroll with inertia", "Keep gliding for a moment after you lift your fingers.", "Scroll and Zoom",
                  "TrackpadMomentumScroll", offOn, stock: "on"),
-        trackpad("pinch", "Pinch to zoom", "Zoom in and out with two fingers.", "Scroll and Zoom", "TrackpadPinch", offOn, stock: "on"),
+        trackpad("pinch", "Pinch to zoom", "", "Scroll and Zoom", "TrackpadPinch", offOn, stock: "on"),
         trackpad("smart-zoom", "Smart zoom", "Double-tap with two fingers to zoom in on what's under them.", "Scroll and Zoom",
                  "TrackpadTwoFingerDoubleTapGesture", offOn(1), stock: "on"),
         trackpad("rotate", "Rotate", "Turn photos and pages with two fingers.", "Scroll and Zoom", "TrackpadRotate", offOn, stock: "on"),
@@ -118,15 +117,15 @@ extension Catalog {
                  "TrackpadTwoFingerFromRightEdgeSwipeGesture", offOn(3), stock: "on"),
 
         // Mouse
-        .slider("mouse.speed", "Tracking speed", "How far the pointer moves when you move the mouse.",
+        .slider("mouse.speed", "Tracking speed",
                 in: .trackpad, "Mouse", .global, "com.apple.mouse.scaling",
                 NumberInput(0...3, step: 0.125, unit: "×"), stock: 1, effect: .logout),
         .toggle("mouse.acceleration", "Pointer acceleration", "Move farther when you move the mouse faster. Turn off for a steady 1:1 feel.",
                 in: .trackpad, "Mouse", .global, "com.apple.mouse.linear", stock: true, on: .bool(false), off: .bool(true), effect: .logout),
-        .slider("mouse.scroll-speed", "Scrolling speed", "How far a turn of the wheel scrolls.",
+        .slider("mouse.scroll-speed", "Scrolling speed",
                 in: .trackpad, "Mouse", .global, "com.apple.scrollwheel.scaling",
                 NumberInput(0.125...1.5, step: 0.0625, unit: "×"), stock: 0.3125, effect: .logout),
-        .slider("mouse.double-click", "Double-click speed", "The longest gap between two clicks that still counts as a double-click.",
+        .slider("mouse.double-click", "Double-click speed",
                 in: .trackpad, "Mouse", .global, "com.apple.mouse.doubleClickThreshold",
                 NumberInput(0.15...2, step: 0.05, unit: " s"), stock: 0.5, effect: .logout),
         Tweak(
@@ -145,7 +144,7 @@ extension Catalog {
     ]
 
     static let keyboardMore: [Tweak] = [
-        .choice("keyboard.globe", "Press the Globe key to", "What the Globe (fn) key does when pressed alone.",
+        .choice("keyboard.globe", "Press the Globe key to",
                 in: .keyboard, "Keys", .app("com.apple.HIToolbox"), "AppleFnUsageType",
                 [("nothing", "Do Nothing", .int(0)), ("input", "Change Input Source", .int(1)),
                  ("emoji", "Show Emoji & Symbols", .int(2)), ("dictation", "Start Dictation", .int(3))],
@@ -164,11 +163,11 @@ extension Catalog {
 
         .toggle("text.inline-prediction", "Inline predictive text", "Suggest the rest of a word or sentence in gray as you type.",
                 in: .keyboard, "Typing", .global, "NSAutomaticInlinePredictionEnabled", stock: true, effect: .appRelaunch),
-        .toggle("text.completion", "Typing suggestions", "Offer word completions as you type.",
+        .toggle("text.completion", "Typing suggestions",
                 in: .keyboard, "Typing", .global, "NSAutomaticTextCompletionEnabled", stock: true, effect: .appRelaunch),
-        .toggle("text.spell-check", "Check spelling while typing", "Underline misspelled words in every app.",
+        .toggle("text.spell-check", "Check spelling while typing",
                 in: .keyboard, "Typing", .global, "NSAllowContinuousSpellChecking", stock: true, effect: .appRelaunch),
-        .toggle("text.detect-language", "Detect the spelling language", "Work out which language you're writing in.",
+        .toggle("text.detect-language", "Detect the spelling language",
                 in: .keyboard, "Typing", .global, "NSSpellCheckerAutomaticallyIdentifiesLanguages", stock: true, effect: .appRelaunch),
         .choice("text.drag-delay", "Text drag delay", "How long to hold selected text before it can be dragged.",
                 in: .keyboard, "Typing", .global, "NSDragAndDropTextDelay",
@@ -177,15 +176,15 @@ extension Catalog {
                 stock: "standard", effect: .appRelaunch),
 
         // Web views: Safari and apps built on it keep their own copies.
-        .toggle("web.spelling", "Check spelling", "Underline misspelled words in web pages.",
+        .toggle("web.spelling", "Check spelling",
                 in: .keyboard, "Typing in Web Pages", .global, "WebContinuousSpellCheckingEnabled", stock: true, effect: .appRelaunch),
-        .toggle("web.autocorrect", "Correct spelling", "Fix misspelled words in web pages.",
+        .toggle("web.autocorrect", "Correct spelling",
                 in: .keyboard, "Typing in Web Pages", .global, "WebAutomaticSpellingCorrectionEnabled", stock: true, effect: .appRelaunch),
-        .toggle("web.grammar", "Check grammar", "Underline grammar mistakes in web pages.",
+        .toggle("web.grammar", "Check grammar",
                 in: .keyboard, "Typing in Web Pages", .global, "WebGrammarCheckingEnabled", stock: false, effect: .appRelaunch),
-        .toggle("web.smart-quotes", "Smart quotes", "Curl straight quotes in web pages.",
+        .toggle("web.smart-quotes", "Smart quotes",
                 in: .keyboard, "Typing in Web Pages", .global, "WebAutomaticQuoteSubstitutionEnabled", stock: true, effect: .appRelaunch),
-        .toggle("web.smart-dashes", "Smart dashes", "Join two hyphens into a dash in web pages.",
+        .toggle("web.smart-dashes", "Smart dashes",
                 in: .keyboard, "Typing in Web Pages", .global, "WebAutomaticDashSubstitutionEnabled", stock: true, effect: .appRelaunch),
         .toggle("web.text-replacement", "Text replacement", "Expand your shortcuts in web pages.",
                 in: .keyboard, "Typing in Web Pages", .global, "WebAutomaticTextReplacementEnabled", stock: true, effect: .appRelaunch),

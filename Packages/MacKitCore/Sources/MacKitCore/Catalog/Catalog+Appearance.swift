@@ -11,13 +11,12 @@ extension Catalog {
         ),
         .toggle(
             "appearance.wallpaper-tint", "Tint windows with the wallpaper",
-            "Let window backgrounds pick up a little color from the desktop picture.",
             in: .appearance, "Liquid Glass", .global, "AppleReduceDesktopTinting", stock: true,
             on: .bool(false), off: .bool(true)
         ),
         .choice(
             "appearance.corners", "Window corners",
-            "How rounded window corners are. There's no switch for this in System Settings.",
+            "There's no switch for this in System Settings.",
             in: .appearance, "Liquid Glass", .global, "NSConvolutionOverride1",
             [
                 ("square", "Slightly Rounded", .int(10)), ("medium", "Rounded", .int(15)),
@@ -29,7 +28,6 @@ extension Catalog {
         // Icons and widgets
         .choice(
             "appearance.icon-style", "Icon and widget style",
-            "The look of app icons, folders, and widgets.",
             in: .appearance, "Icons and Widgets", .global, "AppleIconAppearanceTheme",
             [
                 ("default", "Default", .string("RegularAutomatic")), ("default-light", "Default, Light", .string("RegularLight")),
@@ -42,7 +40,7 @@ extension Catalog {
         ),
         .choice(
             "appearance.icon-tint", "Icon tint color",
-            "The color used when the icon style is Tinted.",
+            "Used when the icon style is Tinted.",
             in: .appearance, "Icons and Widgets", .global, "AppleIconAppearanceTintColor",
             [
                 ("hardware", "Match This Mac", .string("Hardware")), ("red", "Red", .string("Red")), ("orange", "Orange", .string("Orange")),
@@ -60,7 +58,6 @@ extension Catalog {
         ),
         .slider(
             "appearance.tooltip-delay", "Tooltip delay",
-            "How long to hover before a tooltip appears.",
             in: .appearance, "Details", .global, "NSInitialToolTipDelay",
             NumberInput(0...2000, step: 50, unit: " ms", isInteger: true), stock: 1000, effect: .appRelaunch
         ),
@@ -101,17 +98,14 @@ extension Catalog {
         ),
         .toggle(
             "menubar.autohide", "Hide the menu bar automatically",
-            "Keep the menu bar off screen until you move to the top.",
             in: .menuBar, "Appearance", .global, "_HIHideMenuBar", stock: false
         ),
         .toggle(
             "menubar.fullscreen", "Keep the menu bar in full screen",
-            "Show the menu bar above full-screen apps.",
             in: .menuBar, "Appearance", .global, "AppleMenuBarVisibleInFullscreen", stock: false, effect: .logout
         ),
         .choice(
             "menubar.text-size", "Menu bar text size",
-            "Larger menu titles and status text.",
             in: .menuBar, "Appearance", .global, "AppleMenuBarFontSize",
             [("default", "Default", .string("default")), ("large", "Large", .string("large"))],
             stock: "default", effect: .logout
@@ -155,7 +149,6 @@ extension Catalog {
         ),
         .choice(
             "spotlight.clipboard-keep", "Keep clipboard history for",
-            "How long copied items stay available.",
             in: .menuBar, "Spotlight", .app("com.apple.Spotlight"), "PasteboardHistoryTimeout",
             [("30m", "30 Minutes", .int(1800)), ("8h", "8 Hours", .int(28_800)), ("7d", "7 Days", .int(604_800))],
             stock: "8h", effect: .logout

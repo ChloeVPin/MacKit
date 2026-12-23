@@ -44,7 +44,6 @@ extension Catalog {
         ),
         Tweak(
             id: "startup.chime", title: "Startup sound",
-            summary: "Play the chime when this Mac starts.",
             category: .system, section: "Startup",
             options: TweakOption.toggle,
             stock: "on",

@@ -81,6 +81,14 @@ public struct StoreApp: Identifiable, Hashable, Sendable, Codable {
         return raw.caseInsensitiveCompare("latest") == .orderedSame ? "Latest" : raw
     }
 
+    /// Whether the download could be a disk image, the one kind that can
+    /// open with a license agreement. MacKit doesn't show it, so the app's
+    /// page says so.
+    public var mayHoldLicense: Bool {
+        let name = downloadURL.lastPathComponent.lowercased()
+        return ![".zip", ".tar", ".gz", ".tgz", ".bz2", ".tbz", ".xz", ".txz"].contains(where: name.hasSuffix)
+    }
+
     /// The site the download comes from, such as `github.com`.
     public var downloadHost: String {
         downloadURL.host(percentEncoded: false)?.replacing(/^www\./, with: "") ?? downloadURL.absoluteString

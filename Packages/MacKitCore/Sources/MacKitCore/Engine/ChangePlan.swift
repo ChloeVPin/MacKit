@@ -97,19 +97,34 @@ public struct ChangePlan: Hashable, Sendable {
 
     public var isEmpty: Bool { changes.isEmpty }
 
-    /// System processes that are restarted after the changes are written.
-    public var restarts: [RestartTarget] {
-        RestartTarget.allCases.filter { target in
-            changes.contains { $0.tweak.effect == .restarts(target) }
-        }
-    }
-
     public var privilegedChangeCount: Int {
         changes.count(where: \.isPrivileged)
     }
 
-    public var needsLogout: Bool { changes.contains { $0.tweak.effect == .logout } }
-    public var needsAppRelaunch: Bool { changes.contains { $0.tweak.effect == .appRelaunch } }
+    /// The same plan without one of its changes.
+    public func removing(_ id: Tweak.ID) -> ChangePlan {
+        ChangePlan(changes: changes.filter { $0.id != id })
+    }
+
+    /// The changes, split by what has to happen before each one shows:
+    /// first the ones that need nothing, last the ones that need the Mac to
+    /// restart. Inside a group they keep the plan's order.
+    public var groups: [ChangeGroup] {
+        let order: [Effect] = [.immediate] + RestartTarget.allCases.map(Effect.restarts) + [.appRelaunch, .logout, .restart]
+        return order.compactMap { effect in
+            // Starting up and restarting are the same thing to wait for.
+            let members = changes.filter { ($0.tweak.effect == .nextStartup ? .restart : $0.tweak.effect) == effect }
+            return members.isEmpty ? nil : ChangeGroup(effect: effect, changes: members)
+        }
+    }
+}
+
+/// Planned changes that show at the same moment.
+public struct ChangeGroup: Identifiable, Hashable, Sendable {
+    public let effect: Effect
+    public let changes: [PlannedChange]
+
+    public var id: Effect { effect }
 }
 
 /// How one planned change ended.

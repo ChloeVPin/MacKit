@@ -160,6 +160,27 @@ private func tweak(_ id: String) -> Tweak {
         }
     }
 
+    /// A sentence that only says the title again makes a long list harder to
+    /// read, so a setting either says something new or nothing.
+    @Test func `no sentence only repeats its title`() {
+        let filler: Set = ["a", "an", "the", "in", "on", "of", "to", "for", "with", "and", "or", "when", "is", "are", "it", "its", "your", "you", "show", "shows"]
+        func words(_ text: String) -> Set<String> {
+            Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map { $0.hasSuffix("s") ? String($0.dropLast()) : String($0) })
+        }
+        for tweak in Catalog.tweaks(home: home) where !tweak.summary.isEmpty {
+            #expect(!words(tweak.summary).subtracting(words(tweak.title)).subtracting(filler).isEmpty, "\(tweak.id): \(tweak.summary)")
+        }
+    }
+
+    @Test(arguments: [
+        ("rename", "finder.extension-warning"), ("malware", "safari.fraud-warning"), ("payment", "safari.autofill-cards"),
+        ("weather", "region.temperature"), ("misspelled", "text.autocorrect"), ("wired", "continuity.airdrop-ethernet"),
+    ])
+    func `a setting without a sentence is still found by what the sentence said`(query: String, id: String) {
+        #expect(tweak(id).summary.isEmpty)
+        #expect(Catalog.search(query, in: Catalog.tweaks(home: home)).contains { $0.id == id })
+    }
+
     @Test func `sections are contiguous within a category`() {
         // The interface groups consecutive tweaks, so a section split in two
         // would show up as two groups with the same name.
@@ -422,17 +443,34 @@ private func tweak(_ id: String) -> Tweak {
         #expect(await engine.state(of: tweak("finder.hidden-files")) == .option("off"))
     }
 
-    @Test func `restarts are deduplicated and ordered`() {
+    @Test func `changes are grouped by when they show, in the order they were made`() {
         let (engine, _) = makeEngine()
         let plan = engine.plan([
+            (tweak("text.autocorrect"), "off"),
             (tweak("dock.autohide"), "on"),
             (tweak("finder.path-bar"), "on"),
             (tweak("finder.status-bar"), "on"),
-            (tweak("text.autocorrect"), "off"),
         ])
-        #expect(plan.restarts == [.finder, .dock])
-        #expect(plan.needsAppRelaunch)
-        #expect(!plan.needsLogout)
+        #expect(plan.groups.map(\.effect) == [.restarts(.finder), .restarts(.dock), .appRelaunch])
+        #expect(plan.groups[0].changes.map(\.id) == ["finder.path-bar", "finder.status-bar"])
+    }
+
+    @Test func `no change is missing from the groups`() {
+        let (engine, _) = makeEngine()
+        let plan = engine.plan(Catalog.tweaks(home: home).compactMap { tweak in tweak.options.first.map { (tweak, $0.id) } })
+        let grouped = plan.groups.flatMap(\.changes).map(\.id)
+        #expect(grouped.count == plan.changes.count)
+        #expect(Set(grouped) == Set(plan.changes.map(\.id)))
+    }
+
+    @Test func `one change can be taken out of a plan`() {
+        let (engine, _) = makeEngine()
+        let plan = engine.plan([(tweak("finder.hidden-files"), "on"), (tweak("security.firewall"), "on"), (tweak("dock.autohide"), "on")])
+        let shorter = plan.removing("security.firewall")
+        #expect(shorter.changes.map(\.id) == ["finder.hidden-files", "dock.autohide"])
+        #expect(shorter.changes == plan.changes.filter { $0.id != "security.firewall" })
+        #expect(shorter.privilegedChangeCount == 0)
+        #expect(shorter.removing("not.there") == shorter)
     }
 
     @Test func `values with spaces are quoted`() {

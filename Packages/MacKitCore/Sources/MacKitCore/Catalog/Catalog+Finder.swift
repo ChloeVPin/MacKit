@@ -16,7 +16,6 @@ extension Catalog {
         ),
         .toggle(
             "finder.extension-warning", "Warn before changing an extension",
-            "Ask first when a rename would change the file type.",
             in: .finder, "Files", .app("com.apple.finder"), "FXEnableExtensionChangeWarning", stock: true, effect: .restarts(.finder)
         ),
         Tweak(
@@ -44,7 +43,7 @@ extension Catalog {
         ),
         Tweak(
             id: "finder.default-view", title: "Default view",
-            summary: "How new windows open. Folders you've arranged keep their view.",
+            summary: "Folders you've arranged keep their own view.",
             category: .finder, section: "Windows",
             options: [
                 TweakOption("icon", "Icons"), TweakOption("list", "List"),
@@ -61,7 +60,6 @@ extension Catalog {
         ),
         Tweak(
             id: "finder.search-scope", title: "Search in",
-            summary: "Where Finder looks when you search from a window.",
             category: .finder, section: "Windows",
             options: [
                 TweakOption("mac", "This Mac"), TweakOption("folder", "Current Folder"),

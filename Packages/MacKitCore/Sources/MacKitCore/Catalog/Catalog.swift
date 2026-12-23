@@ -43,7 +43,7 @@ extension Tweak {
     ///   - on: The value stored when the setting is on. Override for keys with
     ///     inverted meaning, such as `disable-shadow`.
     static func toggle(
-        _ id: ID, _ title: String, _ summary: String,
+        _ id: ID, _ title: String, _ summary: String = "",
         in category: TweakCategory, _ section: String,
         _ domain: PreferenceDomain, path: [String] = [], _ key: String,
         stock: Bool,
@@ -68,7 +68,7 @@ extension Tweak {
     /// - Parameter choices: Each option's identifier, label, and stored value,
     ///   in display order.
     static func choice(
-        _ id: ID, _ title: String, _ summary: String,
+        _ id: ID, _ title: String, _ summary: String = "",
         in category: TweakCategory, _ section: String,
         _ domain: PreferenceDomain, path: [String] = [], _ key: String,
         _ choices: [(id: TweakOption.ID, label: String, value: PreferenceValue)],
@@ -99,7 +99,7 @@ extension Tweak {
     /// - Parameter stock: The value macOS ships with. The key is usually
     ///   absent until the setting is changed, which reads as this value.
     static func slider(
-        _ id: ID, _ title: String, _ summary: String,
+        _ id: ID, _ title: String, _ summary: String = "",
         in category: TweakCategory, _ section: String,
         _ domain: PreferenceDomain, path: [String] = [], _ key: String,
         _ number: NumberInput, stock: Double,
@@ -120,7 +120,7 @@ extension Tweak {
     /// A line of text stored in one preference key. An empty field removes
     /// the key, which is how macOS ships.
     static func text(
-        _ id: ID, _ title: String, _ summary: String,
+        _ id: ID, _ title: String, _ summary: String = "",
         in category: TweakCategory, _ section: String,
         _ domain: PreferenceDomain, _ key: String,
         _ text: TextInput,

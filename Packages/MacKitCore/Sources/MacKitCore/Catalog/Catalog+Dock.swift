@@ -6,7 +6,6 @@ extension Catalog {
     static let dock: [Tweak] = [
         .toggle(
             "dock.autohide", "Hide automatically",
-            "Keep the Dock off screen until you move to its edge.",
             in: .dock, "Appearance", .app("com.apple.dock"), "autohide", stock: false, effect: .restarts(.dock)
         ),
         Tweak(
@@ -25,7 +24,6 @@ extension Catalog {
         ),
         Tweak(
             id: "dock.position", title: "Position",
-            summary: "The screen edge the Dock sits on.",
             category: .dock, section: "Appearance",
             options: [TweakOption("left", "Left"), TweakOption("bottom", "Bottom"), TweakOption("right", "Right")],
             stock: "bottom",
@@ -38,12 +36,11 @@ extension Catalog {
         ),
         .toggle(
             "dock.recents", "Show recent apps",
-            "A section for apps you opened recently.",
             in: .dock, "Appearance", .app("com.apple.dock"), "show-recents", stock: true, effect: .restarts(.dock)
         ),
         Tweak(
             id: "dock.minimize-effect", title: "Minimize effect",
-            summary: "How windows shrink into the Dock. Suck is a hidden third style.",
+            summary: "Suck is a hidden third style.",
             category: .dock, section: "Windows and Apps",
             options: [TweakOption("genie", "Genie"), TweakOption("scale", "Scale"), TweakOption("suck", "Suck")],
             stock: "genie",
@@ -56,12 +53,10 @@ extension Catalog {
         ),
         .toggle(
             "dock.minimize-to-app", "Minimize into app icon",
-            "Tuck minimized windows into the app's own icon.",
             in: .dock, "Windows and Apps", .app("com.apple.dock"), "minimize-to-application", stock: false, effect: .restarts(.dock)
         ),
         .toggle(
             "dock.launch-animation", "Bounce when opening",
-            "Animate an app's icon while it starts.",
             in: .dock, "Windows and Apps", .app("com.apple.dock"), "launchanim", stock: true, effect: .restarts(.dock)
         ),
         .toggle(

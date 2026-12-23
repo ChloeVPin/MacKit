@@ -77,14 +77,12 @@ extension Catalog {
     static let power: [Tweak] = [
         // On battery
         power(
-            "power.battery.display", "Turn display off after",
-            "How long the screen stays on when you're not using the Mac.", "On Battery",
+            "power.battery.display", "Turn display off after", "", "On Battery",
             .battery, "displaysleep", minutes, stock: "2",
             caution: "Never keeps the screen lit until the battery is empty."
         ),
         power(
-            "power.battery.sleep", "Sleep after",
-            "How long before the whole Mac goes to sleep.", "On Battery",
+            "power.battery.sleep", "Sleep after", "", "On Battery",
             .battery, "sleep", minutes, stock: "1",
             caution: "Never keeps the Mac awake until the battery is empty."
         ),
@@ -104,20 +102,17 @@ extension Catalog {
             .battery, "womp", onOff, stock: "off"
         ),
         power(
-            "power.battery.dim", "Dim the display slightly",
-            "Lower the brightness a little when running on battery.", "On Battery",
+            "power.battery.dim", "Dim the display slightly", "", "On Battery",
             .battery, "lessbright", onOff, stock: "on"
         ),
 
         // Plugged in
         power(
-            "power.adapter.display", "Turn display off after",
-            "How long the screen stays on when you're not using the Mac.", "Plugged In",
+            "power.adapter.display", "Turn display off after", "", "Plugged In",
             .adapter, "displaysleep", minutes, stock: "10"
         ),
         power(
-            "power.adapter.sleep", "Sleep after",
-            "How long before the whole Mac goes to sleep.", "Plugged In",
+            "power.adapter.sleep", "Sleep after", "", "Plugged In",
             .adapter, "sleep", minutes, stock: "1"
         ),
         power(
@@ -171,12 +166,11 @@ extension Catalog {
         ),
         power(
             "power.disk-sleep", "Put hard disks to sleep",
-            "Spin down hard disks when they're idle. No effect on solid-state storage.", "Sleep and Performance",
+            "No effect on solid-state storage.", "Sleep and Performance",
             .everywhere, "disksleep", [("never", "Never", "0"), ("1", "After 1 Minute", "1"), ("on", "When Possible", "10")], stock: "on"
         ),
         power(
-            "power.restart-after-failure", "Start up after a power failure",
-            "Turn back on by itself when power returns.", "Sleep and Performance",
+            "power.restart-after-failure", "Start up after a power failure", "", "Sleep and Performance",
             .everywhere, "autorestart", onOff, stock: "off"
         ),
         Tweak(

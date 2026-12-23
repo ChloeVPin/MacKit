@@ -40,7 +40,6 @@ extension Catalog {
         ),
         Tweak(
             id: "windows.scroll-bars", title: "Scroll bars",
-            summary: "When scroll bars are visible.",
             category: .windows, section: "Behavior",
             options: [
                 TweakOption("automatic", "Automatic"), TweakOption("scrolling", "When Scrolling"),

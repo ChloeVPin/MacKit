@@ -7,7 +7,6 @@ extension Catalog {
     static let appearanceMore: [Tweak] = [
         Tweak(
             id: "appearance.mode", title: "Appearance",
-            summary: "Light, dark, or changing with the time of day.",
             category: .appearance, section: "Colors",
             options: [TweakOption("light", "Light"), TweakOption("dark", "Dark"), TweakOption("auto", "Auto")],
             stock: "light",
@@ -58,34 +57,34 @@ extension Catalog {
             ]),
             effect: .appRelaunch
         ),
-        .choice("appearance.scroll-bar-click", "Click in the scroll bar to", "What a click in the empty part of a scroll bar does.",
+        .choice("appearance.scroll-bar-click", "Click in the scroll bar to",
                 in: .appearance, "Details", .global, "AppleScrollerPagingBehavior",
                 [("page", "Jump to the Next Page", .bool(false)), ("spot", "Jump to the Spot Clicked", .bool(true))],
                 stock: "page", effect: .appRelaunch),
-        .toggle("appearance.rubber-band", "Bounce at the end of a scroll", "Stretch past the edge and spring back.",
+        .toggle("appearance.rubber-band", "Bounce at the end of a scroll",
                 in: .appearance, "Details", .global, "NSScrollViewRubberbanding", stock: true, effect: .appRelaunch),
     ]
 
     static let menuBarClock: [Tweak] = [
-        .choice("clock.style", "Clock style", "Numbers or a small clock face.",
+        .choice("clock.style", "Clock style",
                 in: .menuBar, "Clock", clock, "IsAnalog", [("digital", "Digital", .bool(false)), ("analog", "Analog", .bool(true))],
                 stock: "digital", effect: .restarts(.controlCenter)),
-        .toggle("clock.seconds", "Show seconds", "Count the seconds in the menu bar clock.",
+        .toggle("clock.seconds", "Show seconds",
                 in: .menuBar, "Clock", clock, "ShowSeconds", stock: false, effect: .restarts(.controlCenter)),
-        .choice("clock.date", "Show the date", "Whether the date sits beside the time.",
+        .choice("clock.date", "Show the date",
                 in: .menuBar, "Clock", clock, "ShowDate",
                 [("auto", "When Space Allows", .int(0)), ("always", "Always", .int(1)), ("never", "Never", .int(2))],
                 stock: "auto", effect: .restarts(.controlCenter)),
-        .toggle("clock.weekday", "Show the day of the week", "Put the day before the date and time.",
+        .toggle("clock.weekday", "Show the day of the week",
                 in: .menuBar, "Clock", clock, "ShowDayOfWeek", stock: true, effect: .restarts(.controlCenter)),
         .toggle("clock.am-pm", "Show AM and PM", "Only matters with a 12-hour clock.",
                 in: .menuBar, "Clock", clock, "ShowAMPM", stock: true, effect: .restarts(.controlCenter)),
         .toggle("clock.flash", "Flash the time separators", "Blink the colon once a second.",
                 in: .menuBar, "Clock", clock, "FlashDateSeparators", stock: false, effect: .restarts(.controlCenter)),
-        .toggle("menubar.battery-percentage", "Battery percentage", "Show the charge as a number beside the battery icon.",
+        .toggle("menubar.battery-percentage", "Battery percentage",
                 in: .menuBar, "Items", .currentHost("com.apple.controlcenter"), "BatteryShowPercentage", stock: false,
                 effect: .restarts(.controlCenter), requiresBattery: true),
-        .toggle("menubar.siri", "Siri", "The Siri icon in the menu bar.",
+        .toggle("menubar.siri", "Siri",
                 in: .menuBar, "Items", .app("com.apple.Siri"), "StatusMenuVisible", stock: true, effect: .restarts(.systemUIServer)),
     ]
 
@@ -101,7 +100,7 @@ extension Catalog {
         .choice("sound.volume-feedback", "Feedback when volume changes", "Play a pop when you press the volume keys.",
                 in: .sound, "Sound Effects", .global, "com.apple.sound.beep.feedback", [("off", "Off", .int(0)), ("on", "On", .int(1))],
                 stock: "off", effect: .logout),
-        .choice("sound.flash", "Flash the screen for alerts", "Flash the display whenever an alert sounds.",
+        .choice("sound.flash", "Flash the screen for alerts",
                 in: .sound, "Sound Effects", .global, "com.apple.sound.beep.flash", [("off", "Off", .int(0)), ("on", "On", .int(1))],
                 stock: "off", effect: .logout),
         .toggle("sound.charging-chime", "Charging chime", "Play a sound when you plug in the power adapter.",
@@ -112,7 +111,6 @@ extension Catalog {
     static let region: [Tweak] = [
         Tweak(
             id: "region.clock", title: "Time format",
-            summary: "A 12-hour or 24-hour clock everywhere.",
             category: .system, section: "Language and Region",
             options: [TweakOption("region", "Follow Region"), TweakOption("24", "24-Hour"), TweakOption("12", "12-Hour")],
             stock: "region",
@@ -124,7 +122,6 @@ extension Catalog {
         ),
         Tweak(
             id: "region.temperature", title: "Temperature",
-            summary: "The unit used in Weather and elsewhere.",
             category: .system, section: "Language and Region",
             options: [TweakOption("region", "Follow Region"), TweakOption("celsius", "Celsius"), TweakOption("fahrenheit", "Fahrenheit")],
             stock: "region",
@@ -156,12 +153,12 @@ extension Catalog {
                 in: .accessibility, "Display", access, "increaseContrast", stock: false, effect: .logout),
         .toggle("access.without-color", "Differentiate without color", "Use shapes as well as color to show status.",
                 in: .accessibility, "Display", access, "differentiateWithoutColor", stock: false, effect: .logout),
-        .toggle("access.title-icons", "Show window title icons", "Always show the folder or document icon in window titles.",
+        .toggle("access.title-icons", "Show window title icons",
                 in: .accessibility, "Display", access, "showWindowTitlebarIcons", stock: false, effect: .restarts(.finder)),
         .toggle("access.button-shapes", "Show toolbar button shapes", "Draw an outline around toolbar buttons.",
                 in: .accessibility, "Display", access, "showToolbarButtonShapes", stock: false, effect: .appRelaunch),
 
-        .slider("access.pointer-size", "Pointer size", "How large the mouse pointer is.",
+        .slider("access.pointer-size", "Pointer size",
                 in: .accessibility, "Pointer", access, "mouseDriverCursorSize",
                 NumberInput(1...4, step: 0.25, unit: "×"), stock: 1),
         .toggle("access.shake-to-locate", "Shake the pointer to locate it", "Wiggle the mouse to make the pointer grow for a moment.",
@@ -170,7 +167,6 @@ extension Catalog {
 
         Tweak(
             id: "access.scroll-zoom", title: "Zoom by scrolling with a key held",
-            summary: "Hold a key and scroll to magnify the whole screen.",
             category: .accessibility, section: "Zoom",
             options: [TweakOption("off", "Off"), TweakOption("control", "Control"), TweakOption("option", "Option"), TweakOption("command", "Command")],
             stock: "off",

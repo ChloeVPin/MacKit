@@ -7,7 +7,6 @@ extension Catalog {
         // Windows
         .choice(
             "finder.new-window", "New windows show",
-            "The folder a new Finder window opens to.",
             in: .finder, "Windows", finderDomain, "NewWindowTarget",
             [
                 ("recents", "Recents", .string("PfAF")), ("home", "Home", .string("PfHm")),
@@ -24,7 +23,6 @@ extension Catalog {
         ),
         .toggle(
             "finder.path-in-title", "Full path in the title",
-            "Show the whole folder path as the window title.",
             in: .finder, "Windows", finderDomain, "_FXShowPosixPathInTitle", stock: false, effect: .restarts(.finder)
         ),
         .toggle(
@@ -44,24 +42,23 @@ extension Catalog {
         ),
         .toggle(
             "finder.tab-bar", "Always show the tab bar",
-            "Keep the tab bar visible with a single tab.",
+            "Even when there's only one tab.",
             in: .finder, "Windows", finderDomain, "ShowTabView", stock: false, effect: .restarts(.finder)
         ),
         .toggle(
             "finder.recent-tags", "Recent tags in the sidebar",
-            "List the tags you used lately under Tags.",
             in: .finder, "Windows", finderDomain, "ShowRecentTags", stock: true, effect: .restarts(.finder)
         ),
         .choice(
             "finder.sidebar-size", "Sidebar icon size",
-            "The size of sidebar icons and text, in Finder and other apps.",
+            "Also changes the text, and the sidebars of other apps.",
             in: .finder, "Windows", .global, "NSTableViewDefaultSizeMode",
             [("small", "Small", .int(1)), ("medium", "Medium", .int(2)), ("large", "Large", .int(3))],
             stock: "medium", effect: .appRelaunch
         ),
         .choice(
             "finder.group-by", "Group items by",
-            "How new windows group their contents.",
+            "Applies to new windows.",
             in: .finder, "Windows", finderDomain, "FXPreferredGroupBy",
             [
                 ("none", "None", .string("None")), ("name", "Name", .string("Name")), ("kind", "Kind", .string("Kind")),
@@ -88,7 +85,6 @@ extension Catalog {
         ),
         .toggle(
             "finder.icloud-warning", "Warn before removing from iCloud Drive",
-            "Ask first when moving a file out of iCloud Drive.",
             in: .finder, "Files", finderDomain, "FXEnableRemoveFromICloudDriveWarning", stock: true, effect: .restarts(.finder)
         ),
         .toggle(
@@ -106,7 +102,6 @@ extension Catalog {
         // Trash
         .toggle(
             "finder.trash-warning", "Warn before emptying the Trash",
-            "Ask for confirmation before deleting everything in the Trash.",
             in: .finder, "Trash", finderDomain, "WarnOnEmptyTrash", stock: true, effect: .restarts(.finder),
             caution: "With this off, Empty Trash deletes everything at once, with no second chance."
         ),
@@ -126,7 +121,6 @@ extension Catalog {
         ),
         .toggle(
             "finder.info-animation", "Animate Get Info sections",
-            "Slide sections open and closed in Get Info windows.",
             in: .finder, "Animation and Sound", finderDomain, "AnimateInfoPanes", stock: true, effect: .restarts(.finder)
         ),
         .toggle(
@@ -136,7 +130,6 @@ extension Catalog {
         ),
         .toggle(
             "finder.grid-animation", "Animate snapping to the grid",
-            "Slide icons into place when they line up.",
             in: .finder, "Animation and Sound", finderDomain, "AnimateSnapToGrid", stock: true, effect: .restarts(.finder)
         ),
         .toggle(
@@ -174,22 +167,18 @@ extension Catalog {
         // Restrictions
         .toggle(
             "finder.block-connect", "Block Connect to Server",
-            "Disable the Connect to Server command in Finder.",
             in: .finder, "Restrictions", finderDomain, "ProhibitConnectTo", stock: false, effect: .restarts(.finder)
         ),
         .toggle(
             "finder.block-go-to-folder", "Block Go to Folder",
-            "Disable the Go to Folder command in Finder.",
             in: .finder, "Restrictions", finderDomain, "ProhibitGoToFolder", stock: false, effect: .restarts(.finder)
         ),
         .toggle(
             "finder.block-eject", "Block ejecting disks",
-            "Turn off the Eject command in Finder.",
             in: .finder, "Restrictions", finderDomain, "ProhibitEject", stock: false, effect: .restarts(.finder)
         ),
         .toggle(
             "finder.block-empty-trash", "Block emptying the Trash",
-            "Turn off Empty Trash, so nothing is deleted by accident.",
             in: .finder, "Restrictions", finderDomain, "ProhibitEmptyTrash", stock: false, effect: .restarts(.finder)
         ),
     ]

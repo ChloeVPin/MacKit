@@ -27,7 +27,6 @@ extension Catalog {
             ),
             Tweak(
                 id: "screenshot.location", title: "Save to",
-                summary: "The folder new screenshots land in.",
                 category: .screenshots, section: "Saving",
                 options: [
                     TweakOption("desktop", "Desktop"), TweakOption("downloads", "Downloads"),

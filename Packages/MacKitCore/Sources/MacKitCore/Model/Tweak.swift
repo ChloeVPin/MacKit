@@ -11,7 +11,8 @@ public struct Tweak: Identifiable, Hashable, Sendable {
 
     public let id: ID
     public let title: String
-    /// One plain-English sentence describing what the setting does.
+    /// A plain-English sentence for what the title can't say by itself. Empty
+    /// when it would only repeat the title.
     public let summary: String
     public let category: TweakCategory
     /// The group this setting is shown under within its category.
@@ -37,7 +38,7 @@ public struct Tweak: Identifiable, Hashable, Sendable {
     public init(
         id: ID,
         title: String,
-        summary: String,
+        summary: String = "",
         category: TweakCategory,
         section: String,
         options: [TweakOption],
@@ -155,29 +156,6 @@ public enum TweakCategory: String, CaseIterable, Identifiable, Sendable, Codable
         case .security: "Privacy & Security"
         case .updates: "Software Update"
         case .system: "Startup & Login"
-        }
-    }
-
-    public var blurb: String {
-        switch self {
-        case .finder: "How files and folders are shown."
-        case .desktop: "Desktop icons, widgets, and Stage Manager."
-        case .dock: "How the Dock looks and behaves."
-        case .missionControl: "Spaces, gestures, and hot corners."
-        case .windows: "Dialogs, tiling, tabs, and scroll bars."
-        case .appearance: "Colors, motion, and the look of macOS."
-        case .menuBar: "The clock and what sits beside it."
-        case .sound: "Alerts and interface sounds."
-        case .keyboard: "Keys, shortcuts, and automatic corrections."
-        case .trackpad: "Clicks, gestures, and pointer speed."
-        case .screenshots: "Where captures go and how they look."
-        case .apps: "Hidden settings in the apps that come with your Mac."
-        case .accessibility: "Motion, contrast, and the pointer."
-        case .power: "Sleep, battery life, and performance."
-        case .sharing: "What this Mac offers to other devices."
-        case .security: "Firewall, accounts, and what's shared with Apple."
-        case .updates: "What installs by itself, and when."
-        case .system: "Startup, the login window, and the clock."
         }
     }
 

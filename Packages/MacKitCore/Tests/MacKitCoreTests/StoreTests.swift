@@ -64,6 +64,18 @@ import Testing
         #expect(Set(names).count == names.count)
     }
 
+    @Test(arguments: [
+        ("https://example.com/App.dmg", true), ("https://example.com/App.DMG?token=1", true), ("https://example.com/download/latest", true),
+        ("https://example.com/App.zip", false), ("https://example.com/App-1.0.tar.gz", false), ("https://example.com/App.tbz", false),
+    ])
+    func `only a download that could be a disk image may hold a license agreement`(url: String, expected: Bool) {
+        let app = StoreApp(
+            id: "demo", name: "Demo", summary: "", homepage: nil, version: "1.0", downloadURL: URL(string: url)!, checksum: nil,
+            bundles: [.init(source: "Demo.app", installedName: "Demo.app")], minimumSystem: nil, updatesItself: false
+        )
+        #expect(app.mayHoldLicense == expected)
+    }
+
     @Test func `latest version capitalizes cleanly and network errors read in plain English`() {
         let latest = StoreApp(
             id: "demo", name: "Demo", summary: "", homepage: nil, version: "latest",

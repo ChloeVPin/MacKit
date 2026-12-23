@@ -5,7 +5,6 @@ extension Catalog {
     static let textSettings: [Tweak] = [
         .text(
             "screenshot.name", "File name starts with",
-            "The word at the start of each screenshot's name.",
             in: .screenshots, "Saving", .app("com.apple.screencapture"), "name",
             TextInput(placeholder: "Screenshot", maxLength: 60, forbidden: "/:", emptyLabel: "Screenshot"),
             effect: .restarts(.systemUIServer)
@@ -19,7 +18,6 @@ extension Catalog {
         ),
         .text(
             "safari.home-page", "Homepage",
-            "The page the Home button and Homepage windows open.",
             in: .apps, "Safari", .app("com.apple.Safari"), "HomePage",
             TextInput(placeholder: "https://www.apple.com/startpage", maxLength: 500, forbidden: " ", emptyLabel: "Apple Start Page"),
             effect: .appRelaunch

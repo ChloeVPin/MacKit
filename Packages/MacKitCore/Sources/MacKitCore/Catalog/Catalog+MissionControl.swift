@@ -7,12 +7,10 @@ extension Catalog {
         // Mission Control
         .toggle(
             "mission.group-apps", "Group windows by app",
-            "Stack each app's windows together in Mission Control.",
             in: .missionControl, "Mission Control", dockDomain, "expose-group-apps", stock: false, effect: .restarts(.dock)
         ),
         .toggle(
             "mission.top-drag", "Drag to the top for Mission Control",
-            "Dragging a window to the top of the screen opens Mission Control.",
             in: .missionControl, "Mission Control", dockDomain, "enterMissionControlByTopWindowDrag", stock: true,
             effect: .restarts(.dock)
         ),
@@ -45,13 +43,13 @@ extension Catalog {
         // Gestures
         .toggle(
             "mission.gesture", "Swipe up for Mission Control",
-            "The trackpad gesture that shows every open window.",
+            "Shows every open window.",
             in: .missionControl, "Gestures", dockDomain, "showMissionControlGestureEnabled", stock: true,
             effect: .restarts(.dock)
         ),
         .toggle(
             "mission.expose-gesture", "Swipe down for App Exposé",
-            "The trackpad gesture that shows the current app's windows.",
+            "Shows the current app's windows.",
             in: .missionControl, "Gestures", dockDomain, "showAppExposeGestureEnabled", stock: false, effect: .restarts(.dock)
         ),
         .toggle(
@@ -68,7 +66,6 @@ extension Catalog {
         [
             .choice(
                 "corner.\(corner)", name,
-                "What happens when the pointer reaches this corner.",
                 in: .missionControl, "Hot Corners", dockDomain, "wvous-\(corner)-corner",
                 [
                     ("disabled", "Nothing", .int(1)), ("mission-control", "Mission Control", .int(2)),
@@ -82,7 +79,6 @@ extension Catalog {
             ),
             .choice(
                 "corner.\(corner)-key", "\(name) needs a key",
-                "Only trigger this corner while a key is held.",
                 in: .missionControl, "Hot Corners", dockDomain, "wvous-\(corner)-modifier",
                 [
                     ("none", "No Key", .int(0)), ("shift", "Shift", .int(131_072)), ("control", "Control", .int(262_144)),

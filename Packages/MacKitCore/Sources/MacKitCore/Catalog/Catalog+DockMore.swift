@@ -7,7 +7,7 @@ extension Catalog {
         // Appearance
         .slider(
             "dock.size", "Icon size",
-            "How big Dock icons are. The Dock shrinks them if they don't fit.",
+            "The Dock shrinks icons that don't fit.",
             in: .dock, "Appearance", dockDomain, "tilesize",
             NumberInput(16...128, step: 1, isInteger: true), stock: 48, effect: .restarts(.dock)
         ),
@@ -18,18 +18,16 @@ extension Catalog {
         ),
         .slider(
             "dock.magnified-size", "Magnified size",
-            "How big icons grow when magnification is on.",
+            "Applies when magnification is on.",
             in: .dock, "Appearance", dockDomain, "largesize",
             NumberInput(16...128, step: 1, isInteger: true), stock: 64, effect: .restarts(.dock)
         ),
         .toggle(
             "dock.indicators", "Open-app dots",
-            "A dot under each app that is running.",
             in: .dock, "Appearance", dockDomain, "show-process-indicators", stock: true, effect: .restarts(.dock)
         ),
         .slider(
             "dock.recent-count", "Number of recent apps",
-            "How many apps the recent section holds.",
             in: .dock, "Appearance", dockDomain, "show-recent-count",
             NumberInput(1...15, step: 1, isInteger: true), stock: 3, effect: .restarts(.dock)
         ),
@@ -43,7 +41,6 @@ extension Catalog {
         // Windows and apps
         .toggle(
             "dock.attention-bounce", "Bounce for attention",
-            "Let an app bounce its icon when it needs you.",
             in: .dock, "Windows and Apps", dockDomain, "no-bouncing", stock: true,
             on: .bool(false), off: .bool(true), effect: .restarts(.dock)
         ),
@@ -77,27 +74,22 @@ extension Catalog {
         ),
         .toggle(
             "dock.lock-size", "Lock size",
-            "Stop the Dock being resized by dragging its divider.",
             in: .dock, "Lock the Dock", dockDomain, "size-immutable", stock: false, effect: .restarts(.dock)
         ),
         .toggle(
             "dock.lock-position", "Lock position",
-            "Stop the Dock being moved to another screen edge.",
             in: .dock, "Lock the Dock", dockDomain, "position-immutable", stock: false, effect: .restarts(.dock)
         ),
         .toggle(
             "dock.lock-magnification", "Lock magnification",
-            "Stop the magnification setting being changed.",
             in: .dock, "Lock the Dock", dockDomain, "magnify-immutable", stock: false, effect: .restarts(.dock)
         ),
         .toggle(
             "dock.lock-autohide", "Lock automatic hiding",
-            "Stop the hide setting being changed.",
             in: .dock, "Lock the Dock", dockDomain, "autohide-immutable", stock: false, effect: .restarts(.dock)
         ),
         .toggle(
             "dock.lock-minimize-effect", "Lock the minimize effect",
-            "Stop the minimize effect being changed.",
             in: .dock, "Lock the Dock", dockDomain, "mineffect-immutable", stock: false, effect: .restarts(.dock)
         ),
     ]
@@ -105,7 +97,6 @@ extension Catalog {
     static let windowsMore: [Tweak] = [
         .choice(
             "windows.title-double-click", "Double-click a title bar to",
-            "What happens when you double-click the top of a window.",
             in: .windows, "Behavior", .global, "AppleActionOnDoubleClick",
             [
                 ("zoom", "Zoom", .string("Maximize")), ("fill", "Fill", .string("Fill")),
@@ -130,7 +121,6 @@ extension Catalog {
         ),
         .toggle(
             "windows.animations", "Opening and closing animations",
-            "Animate windows as they open and close.",
             in: .windows, "Behavior", .global, "NSAutomaticWindowAnimationsEnabled", stock: true, effect: .appRelaunch
         ),
         .choice(
@@ -150,7 +140,6 @@ extension Catalog {
         ),
         .toggle(
             "tiling.top-drag", "Fill by dragging to the menu bar",
-            "Drag a window to the top of the screen to fill it.",
             in: .windows, "Tiling", .app("com.apple.WindowManager"), "EnableTopTilingByEdgeDrag", stock: true,
             effect: .restarts(.windowManager)
         ),
@@ -162,7 +151,6 @@ extension Catalog {
         ),
         .toggle(
             "tiling.margins", "Gaps around tiled windows",
-            "Leave a margin between tiled windows and the screen edges.",
             in: .windows, "Tiling", .app("com.apple.WindowManager"), "EnableTiledWindowMargins", stock: true,
             effect: .restarts(.windowManager)
         ),

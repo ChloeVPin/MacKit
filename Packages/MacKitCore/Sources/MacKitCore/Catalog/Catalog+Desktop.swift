@@ -10,19 +10,16 @@ extension Catalog {
         // Desktop
         .toggle(
             "desktop.items", "Show items on the desktop",
-            "Files and folders you keep on the desktop.",
             in: .desktop, "Desktop", windowManager, "StandardHideDesktopIcons", stock: true,
             on: .bool(false), off: .bool(true), effect: .restarts(.windowManager)
         ),
         .toggle(
             "desktop.widgets", "Show widgets on the desktop",
-            "Widgets you've placed on the desktop.",
             in: .desktop, "Desktop", windowManager, "StandardHideWidgets", stock: true,
             on: .bool(false), off: .bool(true), effect: .restarts(.windowManager)
         ),
         .choice(
             "desktop.click-wallpaper", "Click wallpaper to show desktop",
-            "Clicking the wallpaper moves every window aside.",
             in: .desktop, "Desktop", windowManager, "EnableStandardClickToShowDesktop",
             [("always", "Always", .bool(true)), ("stage-manager", "Only in Stage Manager", .bool(false))],
             stock: "always", effect: .restarts(.windowManager)
@@ -35,7 +32,6 @@ extension Catalog {
         ),
         .toggle(
             "desktop.folders-first", "Keep desktop folders on top",
-            "Sort folders before files on the desktop.",
             in: .desktop, "Desktop", finderDomain, "_FXSortFoldersFirstOnDesktop", stock: false, effect: .restarts(.finder)
         ),
 
@@ -54,7 +50,7 @@ extension Catalog {
         ),
         .choice(
             "desktop.arrange-by", "Sort desktop icons by",
-            "How desktop icons stay arranged when Stacks are off.",
+            "Applies when Stacks are off.",
             in: .desktop, "Icons and Stacks", finderDomain, path: desktopIcons, "arrangeBy",
             [
                 ("none", "None", .string("none")), ("grid", "Snap to Grid", .string("grid")),
@@ -68,25 +64,21 @@ extension Catalog {
         ),
         .slider(
             "desktop.icon-size", "Icon size",
-            "How large icons appear on the desktop.",
             in: .desktop, "Icons and Stacks", finderDomain, path: desktopIcons, "iconSize",
             NumberInput(16...512, step: 4, unit: " px", isInteger: true), stock: 64, effect: .restarts(.finder)
         ),
         .slider(
             "desktop.grid-spacing", "Grid spacing",
-            "How much room sits between icons on the desktop.",
             in: .desktop, "Icons and Stacks", finderDomain, path: desktopIcons, "gridSpacing",
             NumberInput(1...100, step: 1, isInteger: true), stock: 54, effect: .restarts(.finder)
         ),
         .slider(
             "desktop.text-size", "Label text size",
-            "The font size of file and folder names on the desktop.",
             in: .desktop, "Icons and Stacks", finderDomain, path: desktopIcons, "textSize",
             NumberInput(10...16, step: 1, unit: " pt", isInteger: true), stock: 12, effect: .restarts(.finder)
         ),
         .choice(
             "desktop.label-position", "Label position",
-            "Where each file's name sits next to its icon.",
             in: .desktop, "Icons and Stacks", finderDomain, path: desktopIcons, "labelOnBottom",
             [("bottom", "Bottom", .bool(true)), ("right", "Right", .bool(false))],
             stock: "bottom", effect: .restarts(.finder)
@@ -107,24 +99,22 @@ extension Catalog {
         // Disks
         .toggle(
             "desktop.hard-disks", "Hard disks",
-            "Show this Mac's built-in disk on the desktop.",
+            "This Mac's built-in disk.",
             in: .desktop, "Disks on the Desktop", finderDomain, "ShowHardDrivesOnDesktop", stock: false, effect: .restarts(.finder)
         ),
         .toggle(
             "desktop.external-disks", "External disks",
-            "Show USB and Thunderbolt drives on the desktop.",
+            "USB and Thunderbolt drives.",
             in: .desktop, "Disks on the Desktop", finderDomain, "ShowExternalHardDrivesOnDesktop", stock: true,
             effect: .restarts(.finder)
         ),
         .toggle(
             "desktop.removable-media", "CDs, DVDs, and iPods",
-            "Show discs and other removable media.",
             in: .desktop, "Disks on the Desktop", finderDomain, "ShowRemovableMediaOnDesktop", stock: true,
             effect: .restarts(.finder)
         ),
         .toggle(
             "desktop.servers", "Connected servers",
-            "Show network volumes you're connected to.",
             in: .desktop, "Disks on the Desktop", finderDomain, "ShowMountedServersOnDesktop", stock: false,
             effect: .restarts(.finder)
         ),
@@ -150,13 +140,11 @@ extension Catalog {
         ),
         .toggle(
             "stage.desktop-items", "Show desktop items",
-            "Keep desktop files visible while Stage Manager is on.",
             in: .desktop, "Stage Manager", windowManager, "HideDesktop", stock: false,
             on: .bool(false), off: .bool(true), effect: .restarts(.windowManager)
         ),
         .toggle(
             "stage.widgets", "Show widgets",
-            "Keep desktop widgets visible while Stage Manager is on.",
             in: .desktop, "Stage Manager", windowManager, "StageManagerHideWidgets", stock: true,
             on: .bool(false), off: .bool(true), effect: .restarts(.windowManager)
         ),

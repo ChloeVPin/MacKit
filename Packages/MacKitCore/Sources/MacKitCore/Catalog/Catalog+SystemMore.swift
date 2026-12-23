@@ -9,7 +9,7 @@ extension Catalog {
     /// An on/off setting read with one command and changed with one command
     /// per state.
     static func switched(
-        _ id: Tweak.ID, _ title: String, _ summary: String,
+        _ id: Tweak.ID, _ title: String, _ summary: String = "",
         in category: TweakCategory, _ section: String,
         storage: String,
         read: Command, on: String, off: String, examples: (on: String, off: String),
@@ -96,7 +96,6 @@ extension Catalog {
         ),
         .toggle(
             "login.power-buttons", "Sleep, Restart, and Shut Down buttons",
-            "Show the power buttons on the login window.",
             in: .system, "Login Window", loginWindow, "PowerOffDisabled", stock: true,
             on: .bool(false), off: .bool(true), effect: .logout
         ),
@@ -126,7 +125,6 @@ extension Catalog {
         ),
         .toggle(
             "login.reopen-windows", "Reopen windows when logging back in",
-            "Bring back your apps and windows after a restart.",
             in: .system, "Login Window", .app("com.apple.loginwindow"), "TALLogoutSavesState", stock: true, effect: .logout
         ),
 
@@ -184,13 +182,11 @@ extension Catalog {
     static let updates: [Tweak] = [
         .toggle(
             "updates.check", "Check for updates",
-            "Look for new software in the background.",
             in: .updates, "macOS", softwareUpdate, "AutomaticCheckEnabled", stock: true,
             caution: "With this off, security updates are never offered on their own."
         ),
         .toggle(
             "updates.download", "Download updates when available",
-            "Fetch updates ahead of time so they're ready to install.",
             in: .updates, "macOS", softwareUpdate, "AutomaticDownload", stock: true
         ),
         .toggle(
@@ -246,7 +242,6 @@ extension Catalog {
         ),
         switched(
             "sharing.printers", "Printer Sharing",
-            "Let other computers print to this Mac's printers.",
             in: .sharing, "Sharing",
             storage: "Printing system (cupsctl)",
             read: Command("/usr/sbin/cupsctl"),
