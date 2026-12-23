@@ -3,9 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "Docs/**", "Brand/**", "Archive/**", "LICENSE"]
+    paths-ignore: ["**.md", "Docs/**", "Brand/**", "LICENSE"]
   pull_request:
-    paths-ignore: ["**.md", "Docs/**", "Brand/**", "Archive/**", "LICENSE"]
+    paths-ignore: ["**.md", "Docs/**", "Brand/**", "LICENSE"]
   workflow_call:
     inputs:
       version:

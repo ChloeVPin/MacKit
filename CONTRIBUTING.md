@@ -2,7 +2,7 @@
 
 Bug reports and pull requests are welcome. Building needs macOS 27 and Xcode 27; there are no outside packages.
 
-Read `PLAN.md` first, especially "Where things stand". It records what is built, what was tried and removed, and what is known not to work.
+Read [`Docs/notes.md`](Docs/notes.md) first. It says how MacKit works, what was tried and removed, and what is known not to work.
 
 ## Work without touching your Mac
 

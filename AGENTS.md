@@ -2,14 +2,13 @@
 
 A native macOS setup and tweak utility: every macOS setting worth changing in one app, plus an app store built on Homebrew Cask data with its own installer. Swift 6, SwiftUI, macOS 27 only, unsigned (ad-hoc). The bar is an app people would pay for that feels like Apple made it.
 
-Read `PLAN.md` before doing anything, especially "Where things stand". It records what is built, what was tried and removed, and what is known not to work.
+Read `Docs/notes.md` before doing anything. It says how MacKit works, what was tried and removed, and what is known not to work.
 
 ## Layout
 
 - `Packages/MacKitCore`: the engine. Catalog of about 400 settings, change planning, apply with rollback, undo, history, live-apply signals, app installer. No UI.
 - `MacKit/`: the app. `App` (models), `Features` (screens), `DesignSystem` (shared components; reuse these before writing new ones).
-- `Archive/`: parked work. Don't revive it unless asked.
-- `Tools/`: scripts for the app icon, brand images, and the disk image. `Brand/` holds the wordmark font, `Docs/` the README images.
+- `Tools/`: scripts for the app icon, the share image, and the disk image. `Brand/` holds the share image's font, `Docs/` the notes and README images.
 - `.github/workflows/`: CI on every push, and a release for every `v*` tag.
 
 ## Commands
@@ -34,7 +33,7 @@ Read `PLAN.md` before doing anything, especially "Where things stand". It record
 - Reading the preferences of an app that has a folder in `~/Library/Containers` makes macOS show an "access data from other apps" prompt and blocks the read. `Catalog.isProtected` gates those behind Full Disk Access. Check for a container before adding any app's settings.
 - No container doesn't mean safe. Music, TV, and Contacts keep their preferences in `~/Library/Preferences`, and reading them makes macOS ask for the media library or contacts and blocks the read. Never add settings from those. `GuardedPreferencesTests` lists the guarded files.
 - `UserDefaults(suiteName:)` returns nil for the global domain. Use `CFPreferences`.
-- Saving a preference doesn't reach running apps. Each setting that applies live has a `LiveSignal` (`System/LiveSignals.swift`) sent after saving. Those call private system functions looked up by name; `PLAN.md` lists which were confirmed on a real Mac and which weren't.
+- Saving a preference doesn't reach running apps. Each setting that applies live has a `LiveSignal` (`System/LiveSignals.swift`) sent after saving. Those call private system functions looked up by name; `Docs/notes.md` lists which were confirmed on a real Mac and which weren't.
 - The app target defaults to main-actor isolation. The core package does not; mark heavy work `@concurrent`.
 - A per-download `URLSession` delegate doesn't get progress with the async download call. The installer uses a session-level delegate for that reason.
 - The "takes effect" label on a setting is a promise. Only say "Right away" when it's been shown to be true.
