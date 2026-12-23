@@ -249,8 +249,6 @@ extension Catalog {
                 in: .apps, "Photos", app("com.apple.Photos"), "IPXDefaultAutoplayVideos", stock: true, effect: .appRelaunch),
         .toggle("photos.holidays", "Show holiday events", "Name memories after public holidays.",
                 in: .apps, "Photos", app("com.apple.Photos"), "showHolidayEvents", stock: true, effect: .appRelaunch),
-        .toggle("music.notifications", "Song change notifications", "Show a notification when the song changes.",
-                in: .apps, "Music", app("com.apple.Music"), "userWantsPlaybackNotifications", stock: true, effect: .appRelaunch),
         .toggle("messages.subject", "Subject field", "Add a subject line above each message you write.",
                 in: .apps, "Messages", app("com.apple.MobileSMS"), "MMSShowSubject", stock: false, effect: .appRelaunch),
         .toggle("preview.restore", "Reopen documents in Preview", "Bring back the files you had open last time.",

@@ -32,6 +32,7 @@ Read `PLAN.md` before doing anything, especially "Where things stand". It record
 ## Things that bite
 
 - Reading the preferences of an app that has a folder in `~/Library/Containers` makes macOS show an "access data from other apps" prompt and blocks the read. `Catalog.isProtected` gates those behind Full Disk Access. Check for a container before adding any app's settings.
+- No container doesn't mean safe. Music, TV, and Contacts keep their preferences in `~/Library/Preferences`, and reading them makes macOS ask for the media library or contacts and blocks the read. Never add settings from those. `GuardedPreferencesTests` lists the guarded files.
 - `UserDefaults(suiteName:)` returns nil for the global domain. Use `CFPreferences`.
 - Saving a preference doesn't reach running apps. Each setting that applies live has a `LiveSignal` (`System/LiveSignals.swift`) sent after saving. Those call private system functions looked up by name; `PLAN.md` lists which were confirmed on a real Mac and which weren't.
 - The app target defaults to main-actor isolation. The core package does not; mark heavy work `@concurrent`.

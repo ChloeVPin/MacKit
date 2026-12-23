@@ -2,7 +2,7 @@
 
 # MacKit
 
-Tune your Mac from one window. 412 macOS settings with plain-language names, a review step, and exact undo, plus an app store that installs straight from the maker.
+Tune your Mac from one window. 411 macOS settings with plain-language names, a review step, and exact undo, plus an app store that installs straight from the maker.
 
 ![MacKit's Dock settings page, with two pending changes waiting for review](Docs/dock-dark.png)
 

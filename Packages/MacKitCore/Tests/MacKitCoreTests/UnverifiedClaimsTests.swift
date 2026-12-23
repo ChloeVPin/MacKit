@@ -26,8 +26,8 @@ private func run(_ executable: String, _ arguments: [String]) throws -> CommandO
 @Suite struct UnverifiedClaimsTests {
     @Test func `the documented counts of settings are the real counts`() {
         let all = Catalog.tweaks(home: home)
-        #expect(all.count == 412)
-        #expect(all.count { $0.appliesInstantly } == 298)
+        #expect(all.count == 411)
+        #expect(all.count { $0.appliesInstantly } == 297)
         #expect(all.count { $0.requiresAdministrator } == 57)
     }
 
