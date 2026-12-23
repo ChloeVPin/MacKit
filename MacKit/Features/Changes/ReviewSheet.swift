@@ -16,54 +16,44 @@ struct ReviewSheet: View {
                 .padding([.horizontal, .top], Space.xl)
                 .padding(.bottom, Space.l)
 
+            // Everything about the changes scrolls together, so a long list
+            // or a long warning never pushes the buttons off the screen.
             ViewThatFits(in: .vertical) {
                 changeList
-                ScrollView { changeList }
-                    .scrollEdgeEffectStyle(.soft, for: .all)
-            }
-            .frame(maxHeight: 340)
-
-            if session.phase == .reviewing, !notes.isEmpty {
-                Group {
-                    // A long list scrolls, so the buttons stay on screen.
-                    if notes.count > 5 {
-                        ScrollView { noteList }.frame(height: 150)
-                    } else {
-                        noteList
-                    }
+                VStack(spacing: 0) {
+                    RowDivider(inset: 0)
+                    ScrollView { changeList.padding(.vertical, Space.m) }
+                    RowDivider(inset: 0)
                 }
-                .padding(.top, Space.l)
-                .transition(.opacity)
             }
+            .frame(maxHeight: 330)
 
             footer
                 .padding(Space.xl)
         }
-        .frame(width: 480)
+        .frame(width: 520)
         .interactiveDismissDisabled(session.phase == .running)
     }
 
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .center, spacing: Space.m) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             if session.phase == .finished {
                 let succeeded = session.failedCount == 0
                 Image(systemName: succeeded ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    .font(.system(size: 34))
-                    .symbolRenderingMode(.hierarchical)
+                    .text(.title)
                     .foregroundStyle(succeeded ? .green : .orange)
                     .symbolEffect(.bounce, options: .nonRepeating, isActive: !reduceMotion)
                     .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.5).combined(with: .opacity))
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(headline)
-                    .font(.system(size: 20, weight: .bold))
-                    .tracking(-0.3)
+                    .text(.title)
                 Text(subhead)
                     .text(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .contentTransition(.opacity)
@@ -91,14 +81,15 @@ struct ReviewSheet: View {
     private var subhead: String {
         switch session.phase {
         case .reviewing:
-            session.kind.isUndo
-                ? "Each setting goes back to what it was before."
-                : "Nothing changes until you click Apply."
+            [
+                session.kind.isUndo ? "Each setting goes back to what it was before." : "Nothing changes until you click Apply.",
+                session.plan.privilegedChangeCount > 0 ? "Then macOS asks for an administrator password." : nil,
+            ].compactMap(\.self).joined(separator: " ")
         case .running:
             "This only takes a moment."
         case .finished:
             if session.failedCount > 0 {
-                "The ones that didn't go through were left as they were."
+                "What went wrong is under each one."
             } else if session.kind.isUndo {
                 "Everything is back the way it was."
             } else {
@@ -110,63 +101,35 @@ struct ReviewSheet: View {
     // MARK: Changes
 
     private var changeList: some View {
-        Card {
-            ForEach(Array(session.rows.enumerated()), id: \.element.id) { index, row in
-                if index > 0 { RowDivider() }
-                ReviewRow(row: row, progress: session.progress[row.id], showsCommands: showsCommands)
+        LazyVStack(alignment: .leading, spacing: Space.l) {
+            ForEach(session.groups) { group in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(group.effect?.moment ?? "Didn't go through")
+                        .text(.heading)
+                        .accessibilityAddTraits(.isHeader)
+                    if group.effect == .restarts(.finder) {
+                        Text("Any copying or moving under way in Finder stops.")
+                            .text(.detail)
+                            .foregroundStyle(.quiet)
+                    }
+                    ForEach(group.rows) { row in
+                        if row.id != group.rows.first?.id { RowDivider(inset: 0) }
+                        ReviewRow(
+                            row: row,
+                            progress: session.progress[row.id],
+                            showsCommands: showsCommands,
+                            remove: session.phase == .reviewing && session.rows.count > 1 ? { remove(row) } : nil
+                        )
+                    }
+                }
             }
         }
         .padding(.horizontal, Space.xl)
         .padding(.vertical, 1)
     }
 
-    // MARK: Notes
-
-    private struct Note {
-        let symbol: String
-        let text: String
-    }
-
-    private var noteList: some View {
-        VStack(alignment: .leading, spacing: Space.s - 2) {
-            ForEach(notes, id: \.text) { note in
-                Label(note.text, systemImage: note.symbol)
-                    .text(.detail)
-                    .foregroundStyle(.secondary)
-                    // Without this the sheet cuts a long caution short.
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Space.xl + Space.xs)
-    }
-
-    private var notes: [Note] {
-        let plan = session.plan
-        var notes: [Note] = []
-        if plan.privilegedChangeCount > 0 {
-            notes.append(Note(symbol: "lock", text: "You'll be asked for an administrator password."))
-        }
-        if !plan.restarts.isEmpty {
-            let names = plan.restarts.map(\.displayName).formatted(.list(type: .and))
-            notes.append(Note(symbol: "arrow.clockwise", text: "\(names.prefix(1).capitalized + names.dropFirst()) will restart. It takes about a second."))
-        }
-        if plan.needsAppRelaunch {
-            notes.append(Note(symbol: "macwindow", text: "Some changes show up the next time each app opens."))
-        }
-        if plan.needsLogout {
-            notes.append(Note(symbol: "person.crop.circle", text: "Some changes apply after you log out and back in."))
-        }
-        if plan.changes.contains(where: { $0.tweak.effect == .restart || $0.tweak.effect == .nextStartup }) {
-            notes.append(Note(symbol: "power", text: "Some changes apply after this Mac restarts."))
-        }
-        // A setting's warning matters when moving away from how macOS ships,
-        // not when putting it back.
-        for change in plan.changes {
-            guard let caution = change.tweak.caution, change.target != .option(change.tweak.stockOptionID) else { continue }
-            notes.append(Note(symbol: "exclamationmark.triangle", text: "\(change.tweak.title): \(caution)"))
-        }
-        return notes
+    private func remove(_ row: ReviewSession.Row) {
+        withAnimation(reduceMotion ? Motion.fade : Motion.state) { model.removeFromReview(row.id) }
     }
 
     // MARK: Footer
@@ -228,75 +191,124 @@ private struct ReviewRow: View {
     let row: ReviewSession.Row
     let progress: ChangeProgress?
     let showsCommands: Bool
+    /// Takes the change out of the review. `nil` once there's nothing to
+    /// take out.
+    let remove: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let tweak = row.change.tweak
-
-        HStack(alignment: .center, spacing: Space.m) {
-            IconTile(symbol: tweak.category.symbol, size: 22)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tweak.title)
-                    .text(.label)
-                    .lineLimit(2)
-                if case .finished(.failed(let error)) = progress {
-                    Text(error.explanation)
-                        .text(.detail)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if showsCommands {
-                    ForEach(row.change.operations, id: \.self) { operation in
-                        Text(operation.commandText)
-                            .text(.code)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                // Side by side when both fit on a line, and the values under
+                // the name when they don't.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.l) {
+                        name.fixedSize()
+                        Spacer(minLength: 0)
+                        values.fixedSize()
                     }
-                } else {
-                    Text(ChangeWording.location(category: tweak.category, section: tweak.section))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        name
+                        values
+                    }
                 }
+                notes
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(1)
 
             trailing
+                .frame(width: 20)
         }
-        .padding(.horizontal, Layout.cardInset)
-        .padding(.vertical, Space.s + 1)
-        .frame(minHeight: 42)
-        .accessibilityElement(children: showsCommands ? .contain : .combine)
+        .padding(.vertical, Space.s)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var name: some View {
+        let tweak = row.change.tweak
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(tweak.title)
+                .text(.body)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(ChangeWording.location(category: tweak.category, section: tweak.section))
+                .text(.detail)
+                .foregroundStyle(.quiet)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What it is now, and what it will be.
+    private var values: some View {
+        let arrow = Text(Image(systemName: "arrow.right")).font(TextRole.detail.font)
+        return Text("\(Text("\(row.from) \(arrow)").foregroundStyle(.quiet)) \(row.to)")
+            .text(.body)
+            .accessibilityLabel("From \(row.from) to \(row.to)")
+    }
+
+    @ViewBuilder private var notes: some View {
+        let tweak = row.change.tweak
+        if case .finished(.failed(let error)) = progress {
+            FailureText(error.explanation)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if progress == nil, let caution = tweak.caution, row.change.target != .option(tweak.stockOptionID) {
+            // A warning matters when moving away from how macOS ships, not
+            // when putting it back.
+            Text("\(Image(systemName: "exclamationmark.triangle")) \(caution)")
+                .text(.detail)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Caution. \(caution)")
+        }
+        if showsCommands {
+            ForEach(row.change.operations, id: \.self) { operation in
+                Text(operation.commandText)
+                    .text(.code)
+                    .foregroundStyle(.quiet)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     @ViewBuilder private var trailing: some View {
         switch progress {
         case nil:
-            Text(ChangeWording.action(from: row.from, to: row.to))
-                .text(.label)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 165, alignment: .trailing)
-                .fixedSize(horizontal: true, vertical: false)
+            if let remove {
+                Button(action: remove) {
+                    Image(systemName: "minus.circle")
+                        .text(.body)
+                        .foregroundStyle(.quiet)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .help("Leave this change out")
+                .accessibilityLabel("Leave out \(row.change.tweak.title)")
+            }
         case .running:
             ProgressView()
                 .controlSize(.small)
         case .finished(.applied):
             Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .bold))
+                .text(.heading)
                 .foregroundStyle(.green)
                 .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.85).combined(with: .opacity))
                 .accessibilityLabel("Done")
         case .finished(.failed):
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(.orange)
-                .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.85).combined(with: .opacity))
-                .accessibilityLabel("Didn't go through")
+            // The reason under the row carries the symbol.
+            Color.clear.frame(height: 1)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+extension Effect {
+    /// The heading over the changes that share this effect.
+    fileprivate var moment: String {
+        switch self {
+        case .immediate: "Right away"
+        case .restarts(let target): target.displayName.prefix(1).capitalized + target.displayName.dropFirst() + " restarts"
+        case .appRelaunch: "The next time each app opens"
+        case .logout: "After you log out and back in"
+        case .nextStartup, .restart: "After this Mac restarts"
         }
     }
 }

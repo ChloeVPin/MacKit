@@ -4,24 +4,21 @@ import SwiftUI
 /// The first screen: this Mac, and a few good places to start.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
 
-    private let columns = [GridItem(.adaptive(minimum: 250), spacing: Space.m, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 280), spacing: Space.m, alignment: .top)]
 
     var body: some View {
         Page {
-            hero
-                .padding(.top, Space.s)
-                .padding(.bottom, Space.s)
+            thisMac
 
             VStack(alignment: .leading, spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text("Quick Setups")
-                        .font(.system(size: 17, weight: .semibold))
+                        .text(.subtitle)
                         .accessibilityAddTraits(.isHeader)
                     Text("Pick a starting point. Nothing changes until you review it.")
                         .text(.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 }
                 .padding(.leading, Space.xs)
 
@@ -34,49 +31,29 @@ struct HomeView: View {
         }
     }
 
-    // MARK: Hero
-
-    private var hero: some View {
-        HStack(alignment: .center, spacing: Space.xl) {
+    private var thisMac: some View {
+        HStack(alignment: .center, spacing: Space.l) {
             Image(nsImage: NSImage(named: NSImage.computerName) ?? NSImage())
                 .resizable()
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 112, height: 112)
-                .background {
-                    // A soft glow in the brand color, so the Mac sits in
-                    // light instead of on a blank page.
-                    Ellipse()
-                        .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.2 : 0.1))
-                        .frame(width: 190, height: 150)
-                        .blur(radius: 44)
-                }
+                .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(model.machine?.model ?? "Your Mac")
-                    .text(.hero)
+                    .text(.title)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .contentTransition(.opacity)
-                Text(specs)
-                    .text(.body)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .contentTransition(.opacity)
-
-                Text(summary)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.s + 2)
-                    .padding(.vertical, Space.xs + 1)
-                    .background(.card, in: .capsule)
-                    .overlay { Capsule().strokeBorder(.cardBorder) }
-                    .padding(.top, Space.s)
-                    .contentTransition(.numericText())
+                Group {
+                    Text(specs)
+                    Text(summary)
+                }
+                .text(.body)
+                .foregroundStyle(.quiet)
             }
+            .contentTransition(.opacity)
             .animation(Motion.fade, value: model.machine)
-            .animation(Motion.state, value: model.customizedCount)
+            .animation(Motion.fade, value: model.customizedCount)
             .accessibilityElement(children: .combine)
         }
     }
@@ -113,24 +90,23 @@ private struct SetupCard: View {
         Button {
             withAnimation(reduceMotion ? Motion.fade : Motion.state) { model.toggle(setup) }
         } label: {
-            VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .top) {
-                    IconTile(symbol: setup.category.symbol, size: 32)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(setup.title)
+                        .text(.heading)
+                        .foregroundStyle(.primary)
                     Spacer()
                     if model.isLoaded {
-                        statusBadge(status)
+                        statusLabel(status)
+                            .text(.detail)
+                            .foregroundStyle(.quiet)
                     }
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(setup.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.primary)
-                    Text(setup.summary)
-                        .text(.detail)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2, reservesSpace: true)
-                        .multilineTextAlignment(.leading)
-                }
+                Text(setup.summary)
+                    .text(.detail)
+                    .foregroundStyle(.quiet)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
             }
             .padding(Layout.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -161,24 +137,14 @@ private struct SetupCard: View {
     }
 
     @ViewBuilder
-    private func statusBadge(_ status: AppModel.SetupStatus) -> some View {
+    private func statusLabel(_ status: AppModel.SetupStatus) -> some View {
         switch status {
         case .alreadySet:
-            Label("Already set", systemImage: "checkmark")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-        case .selected:
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 20))
-                .foregroundStyle(Color.accentColor)
-                .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.85).combined(with: .opacity))
+            Text("Already set")
+        case .selected(let changes):
+            Text("\(Text(Image(systemName: "checkmark.circle.fill")).foregroundStyle(Color.accentColor)) \(Self.changes(changes))")
         case .available(let changes):
             Text(Self.changes(changes))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, Space.s)
-                .padding(.vertical, 3)
-                .background(.primary.opacity(0.06), in: .capsule)
         }
     }
 

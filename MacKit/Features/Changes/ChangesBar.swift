@@ -32,7 +32,7 @@ struct ChangesBar: View {
     private func bar(count: Int) -> some View {
         HStack(spacing: Space.l) {
             Text("\(count) \(count == 1 ? "change" : "changes")")
-                .font(.system(size: 13, weight: .medium))
+                .text(.heading)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(count)))
                 .animation(Motion.state, value: count)
@@ -43,8 +43,8 @@ struct ChangesBar: View {
                     model.discardPending()
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .text(.body)
+                .foregroundStyle(.quiet)
                 .padding(.horizontal, Space.s)
                 .help("Discard all changes (⌥⌘⌫)")
 
@@ -52,7 +52,7 @@ struct ChangesBar: View {
                     model.beginReview()
                 } label: {
                     Text("Review")
-                        .font(.system(size: 13, weight: .semibold))
+                        .text(.heading)
                         .padding(.horizontal, Space.s)
                 }
                 .buttonStyle(.borderedProminent)

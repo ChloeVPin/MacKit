@@ -6,9 +6,9 @@ import SwiftUI
 //
 // 1. Native controls. Switches and pop-up menus are the system's own, so
 //    they look and behave the way every other Mac app has taught people.
-// 2. Plain language first. A setting is described in a sentence. Keys and
-//    commands exist for people who want them, one click away, never in view
-//    by default.
+// 2. Plain language first. A setting gets a sentence only when its name
+//    can't say enough by itself. Keys and commands exist for people who want
+//    them, one click away, never in view by default.
 // 3. One calm surface. Settings sit in grouped cards on the window
 //    background. Glass is reserved for the one control that floats.
 
@@ -25,11 +25,7 @@ enum Space {
 }
 
 enum Radius {
-    /// Small inline elements, such as a code line.
-    static let small: CGFloat = 6
-    /// Sidebar rows and buttons.
-    static let control: CGFloat = 8
-    /// Grouped cards.
+    /// Grouped cards. Everything smaller is a capsule or the system's own.
     static let card: CGFloat = 12
 }
 
@@ -53,39 +49,30 @@ enum Motion {
     static let fade = Animation.easeOut(duration: 0.15)
 }
 
-/// The type scale. Sizes follow the macOS text styles.
+/// The type scale: four sizes, two weights. Views pick a role and never a
+/// size, and a symbol beside text takes the text's role.
 enum TextRole {
-    /// The name of this Mac on the home screen.
-    case hero
-    /// A page title.
+    /// A page title, or the question a sheet asks.
     case title
-    /// A heading above a group of settings, or in a sheet.
+    /// The one heading inside a page that outranks its groups.
+    case subtitle
+    /// A heading above a group of settings.
     case heading
-    /// The name of a setting.
-    case label
-    /// The sentence under a setting's name.
-    case detail
+    /// The name of a setting, a value, a sentence.
     case body
+    /// Whatever supports the line above it.
+    case detail
     /// The only monospaced role. Used for keys and commands, on request.
     case code
 
     var font: Font {
         switch self {
-        case .hero: .system(size: 30, weight: .bold)
-        case .title: .system(size: 24, weight: .bold)
+        case .title: .system(size: 22, weight: .semibold)
+        case .subtitle: .system(size: 15, weight: .semibold)
         case .heading: .system(size: 13, weight: .semibold)
-        case .label: .system(size: 13)
-        case .detail: .system(size: 11.5)
         case .body: .system(size: 13)
-        case .code: .system(size: 11, design: .monospaced)
-        }
-    }
-
-    var tracking: CGFloat {
-        switch self {
-        case .hero: -0.6
-        case .title: -0.4
-        default: 0
+        case .detail: .system(size: 12)
+        case .code: .system(size: 12, design: .monospaced)
         }
     }
 }
@@ -93,13 +80,15 @@ enum TextRole {
 extension View {
     /// Applies a role from MacKit's type scale.
     func text(_ role: TextRole) -> some View {
-        font(role.font).tracking(role.tracking)
+        font(role.font)
     }
 }
 
 extension ShapeStyle where Self == Color {
+    /// Supporting text. The system's secondary color is about 4:1 on white,
+    /// which is too faint at these sizes. This one is above 5:1.
+    static var quiet: Color { Color.primary.opacity(0.7) }
     /// The fill of a grouped card.
     static var card: Color { Color.primary.opacity(0.045) }
-    static var cardBorder: Color { Color.primary.opacity(0.06) }
     static var rowHover: Color { Color.primary.opacity(0.035) }
 }

@@ -24,12 +24,10 @@ struct TweakDetailView: View {
                 Label {
                     Text(caution)
                         .text(.detail)
-                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.yellow)
+                    Image(systemName: "exclamationmark.triangle")
+                        .text(.detail)
                 }
                 .padding(.horizontal, Space.xs)
                 .padding(.top, -Space.m)
@@ -84,11 +82,11 @@ struct TweakDetailView: View {
     private func fact(_ name: String, _ value: String, isCode: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text(name)
-                .text(.label)
+                .text(.body)
             Spacer(minLength: Space.l)
             Text(value)
-                .text(isCode ? .code : .label)
-                .foregroundStyle(.secondary)
+                .text(isCode ? .code : .body)
+                .foregroundStyle(.quiet)
                 .multilineTextAlignment(.trailing)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -134,15 +132,14 @@ struct FullDiskAccessNotice: View {
         Card {
             HStack(alignment: .center, spacing: Space.m) {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 22)
+                    .text(.body)
+                    .foregroundStyle(.quiet)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Needs Full Disk Access")
-                        .text(.label)
+                        .text(.body)
                     Text("macOS keeps some apps' settings private. Allow MacKit in Privacy & Security, then reopen it.")
                         .text(.detail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

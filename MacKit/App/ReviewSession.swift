@@ -2,7 +2,7 @@ import MacKitCore
 import Observation
 import SwiftUI
 
-/// One trip through the review sheet: a fixed plan, then its progress.
+/// One trip through the review sheet: a plan, then its progress.
 @Observable
 final class ReviewSession: Identifiable {
     enum Kind {
@@ -34,8 +34,8 @@ final class ReviewSession: Identifiable {
 
     let id = UUID()
     let kind: Kind
-    let plan: ChangePlan
-    let rows: [Row]
+    private(set) var plan: ChangePlan
+    private(set) var rows: [Row]
     var phase: Phase = .reviewing
     var progress: [Tweak.ID: ChangeProgress] = [:]
 
@@ -45,13 +45,44 @@ final class ReviewSession: Identifiable {
         self.rows = rows
     }
 
+    /// Takes one change out of the plan before it runs. The last one stays:
+    /// leaving that out is what Cancel is for.
+    func remove(_ id: Tweak.ID) -> Bool {
+        guard phase == .reviewing, rows.count > 1, rows.contains(where: { $0.id == id }) else { return false }
+        plan = plan.removing(id)
+        rows.removeAll { $0.id == id }
+        return true
+    }
+
+    struct Group: Identifiable {
+        /// What the changes wait for, or `nil` for the ones that failed.
+        let effect: Effect?
+        let rows: [Row]
+
+        var id: Effect? { effect }
+    }
+
+    /// The rows, split by what has to happen before each change shows. Once
+    /// everything has run, the changes that failed come first, so they aren't
+    /// lost in a long list.
+    var groups: [Group] {
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let failed = phase == .finished ? rows.filter { didFail($0.id) } : []
+        let others = plan.groups.map { group in
+            Group(effect: group.effect, rows: group.changes.compactMap { byID[$0.id] }.filter { row in !failed.contains { $0.id == row.id } })
+        }
+        return ([Group(effect: nil, rows: failed)] + others).filter { !$0.rows.isEmpty }
+    }
+
     var appliedCount: Int {
         progress.values.count { $0 == .finished(.applied) }
     }
 
     var failedCount: Int {
-        progress.values.count {
-            if case .finished(.failed) = $0 { true } else { false }
-        }
+        rows.count { didFail($0.id) }
+    }
+
+    private func didFail(_ id: Tweak.ID) -> Bool {
+        if case .finished(.failed) = progress[id] { true } else { false }
     }
 }

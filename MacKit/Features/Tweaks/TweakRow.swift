@@ -1,11 +1,17 @@
 import MacKitCore
 import SwiftUI
 
-/// One setting in a card: its name, a sentence about it, and a native
-/// control. In a list, clicking the row opens the setting's own page.
+/// The mark on a setting that waits for review instead of being saved as it's
+/// changed. The line under a page's title says what it means.
+enum WaitMark {
+    static var image: Text { Text(Image(systemName: "clock")) }
+}
+
+/// One setting in a card: its name, a sentence if the name needs one, and a
+/// native control. Pointing at a row brings up the button for its own page.
 struct TweakRow: View {
     enum Style {
-        /// A row among others. Clicking it opens the detail page.
+        /// A row among others.
         case list
         /// The single row at the top of a detail page.
         case detail
@@ -17,66 +23,57 @@ struct TweakRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
+    @FocusState private var isInfoFocused: Bool
 
     var body: some View {
         let isPending = model.isPending(tweak)
 
         HStack(alignment: .center, spacing: Space.m) {
-            if style == .list {
-                Button {
-                    model.open(tweak)
-                } label: {
-                    titleBlock
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs + 2) {
+                    title(isPending: isPending)
+                    if style == .list { infoButton }
                 }
-                .buttonStyle(.plain)
-                .contentShape(.rect)
-                .layoutPriority(1)
-                .accessibilityHint("Shows details and commands for this setting.")
-            } else {
-                titleBlock
-                    .layoutPriority(1)
+                if !tweak.summary.isEmpty {
+                    Text(tweak.summary)
+                        .text(.detail)
+                        .foregroundStyle(.quiet)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
 
             if isPending {
                 Button {
                     model.clearPending(tweak)
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .text(.detail)
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 22, height: 22)
-                        .background(Color.accentColor.opacity(0.14), in: .circle)
                         .contentShape(.circle)
                 }
                 .buttonStyle(PressableStyle())
                 .help("Discard this change")
                 .accessibilityLabel("Discard change to \(tweak.title)")
-                .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.85).combined(with: .opacity))
+                .transition(.opacity)
             }
 
             control
                 .disabled(!model.isLoaded || model.isLocked(tweak))
-
-            if style == .list {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .contentShape(.rect)
-                    .onTapGesture { model.open(tweak) }
-                    .accessibilityHidden(true)
-            }
         }
         .padding(.horizontal, Layout.cardInset)
         .padding(.vertical, Space.s + 2)
-        .frame(minHeight: style == .detail ? 54 : 46)
-        .background(style == .list && isHovered ? Color.rowHover : Color.clear)
+        .frame(minHeight: 42)
         .contentShape(.rect)
         .onHover { isHovered = $0 }
-        .onTapGesture {
-            if style == .list { model.open(tweak) }
-        }
         .animation(reduceMotion ? Motion.fade : Motion.state, value: isPending)
         .contextMenu {
+            if style == .list {
+                Button("Show Details") { model.open(tweak) }
+            }
             if isPending {
                 Button("Discard This Change") { model.clearPending(tweak) }
             }
@@ -90,32 +87,42 @@ struct TweakRow: View {
         .accessibilityAction(named: "Show Details") { model.open(tweak) }
     }
 
-    private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: Space.xs + 1) {
-                Text(tweak.title)
-                    .font(.system(size: 13, weight: style == .detail ? .semibold : .regular))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if tweak.requiresAdministrator {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
-                        .help("Needs an administrator password")
-                        .accessibilityLabel("Needs an administrator password")
-                }
-            }
-            Text(tweak.summary)
-                .text(.detail)
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
+    /// The name, with the mark after its last word so it wraps with it.
+    private func title(isPending: Bool) -> some View {
+        let waits = style == .list && (isPending || !tweak.appliesInstantly)
+        let mark = WaitMark.image.font(TextRole.detail.font).foregroundStyle(isPending ? Color.accentColor : .quiet)
+        return Text(waits ? "\(tweak.title) \(mark)" : "\(tweak.title)")
+            .text(style == .detail ? .heading : .body)
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .help(waits ? waitText(isPending: isPending) : "")
+            .accessibilityLabel(waits ? "\(tweak.title). \(waitText(isPending: isPending))" : tweak.title)
+    }
+
+    private func waitText(isPending: Bool) -> String {
+        let text = isPending ? "Waiting for review." : "Waits for review."
+        return tweak.requiresAdministrator ? text + " Needs an administrator password." : text
+    }
+
+    private var infoButton: some View {
+        Button {
+            model.open(tweak)
+        } label: {
+            Image(systemName: "info.circle")
+                .text(.body)
+                // Clear, not hidden: a hidden button is gone for VoiceOver
+                // and the keyboard too.
+                .foregroundStyle(isHovered || isInfoFocused ? Color.quiet : .clear)
+                .contentShape(.circle)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .focused($isInfoFocused)
+        .help("Show details")
+        .accessibilityLabel("Details for \(tweak.title)")
     }
 
     private var accessibilityHintText: String {
-        var parts = [tweak.summary]
+        var parts = tweak.summary.isEmpty ? [] : [tweak.summary]
         if tweak.requiresAdministrator { parts.append("Needs an administrator password.") }
         if let caution = tweak.caution { parts.append(caution) }
         return parts.joined(separator: " ")
@@ -128,14 +135,12 @@ struct TweakRow: View {
             TextControl(tweak: tweak, input: input, hint: accessibilityHintText)
         } else if tweak.isToggle {
             HStack(spacing: Space.s) {
-                if model.selectedOption(for: tweak) == nil, case .custom = model.state(of: tweak) {
-                    Text("Custom")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, Space.s - 1)
-                        .padding(.vertical, 2)
-                        .background(.card, in: .capsule)
-                        .overlay { Capsule().strokeBorder(.cardBorder) }
+                // A switch can only look on or off, so anything else is said.
+                if model.isLoaded, model.selectedOption(for: tweak) == nil {
+                    Text(model.label(for: model.state(of: tweak), of: tweak))
+                        .text(.detail)
+                        .foregroundStyle(.quiet)
+                        .fixedSize()
                 }
                 Toggle(tweak.title, isOn: Binding(
                     get: { model.selectedOption(for: tweak) == TweakOption.on.id },
@@ -162,7 +167,6 @@ struct TweakRow: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .accessibilityLabel(tweak.title)
             .accessibilityHint(accessibilityHintText)
             // As wide as its value needs, up to a limit. Past that the menu
             // truncates instead of running over the setting's name.
@@ -221,9 +225,9 @@ private struct NumberControl: View {
             // No digit animation: while dragging, the numbers change faster
             // than a transition can finish and smear into each other.
             Text(input.label(for: shown))
-                .font(.system(size: 12))
+                .text(.detail)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .frame(width: 52, alignment: .trailing)
                 .accessibilityHidden(true)
         }

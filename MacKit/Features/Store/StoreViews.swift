@@ -7,14 +7,15 @@ import SwiftUI
 struct DiscoverView: View {
     @Environment(AppModel.self) private var model
 
-    private let columns = [GridItem(.flexible(), spacing: Space.m), GridItem(.flexible(), spacing: Space.m)]
+    /// Two columns, or one when there isn't room for the names.
+    private let columns = [GridItem(.adaptive(minimum: 280), spacing: Space.m)]
 
     var body: some View {
         let store = model.store
         let query = model.searchText.trimmingCharacters(in: .whitespaces)
 
         Page {
-            PageHeader(symbol: "sparkles", title: "Discover", subtitle: subtitle(store)) {
+            PageHeader(title: "Discover", note: Text(subtitle(store))) {
                 if store.phase == .ready, query.isEmpty {
                     SortMenu()
                 }
@@ -105,7 +106,6 @@ struct DiscoverView: View {
     @ViewBuilder private func results(_ apps: [StoreApp], query: String) -> some View {
         if apps.isEmpty {
             EmptyState(
-                symbol: "magnifyingglass",
                 title: "No apps match “\(query)”",
                 message: "Try the app's name, or a word for what it does."
             )
@@ -147,7 +147,7 @@ private struct StoreLoadFailure: View {
 
     var body: some View {
         VStack(spacing: Space.m) {
-            EmptyState(symbol: "wifi.slash", title: "Can't load apps", message: message)
+            EmptyState(title: "Can't load apps", message: message)
             Button("Try Again") { Task { await model.store.reload() } }
                 .buttonStyle(PillButtonStyle(isLarge: true))
         }
@@ -183,10 +183,7 @@ struct InstalledAppsView: View {
         let updates = apps.filter(store.hasUpdate)
 
         Page {
-            PageHeader(
-                symbol: "arrow.down.circle.fill", title: "Installed",
-                subtitle: "Apps on this Mac that are in the store, however they got here."
-            ) {
+            PageHeader(title: "Installed", note: Text("Apps on this Mac that are also in Discover, however they got here.")) {
                 if updates.count > 1 {
                     Button("Update All") { updates.forEach(store.install) }
                         .buttonStyle(PillButtonStyle(isTinted: true, isLarge: true))
@@ -203,8 +200,7 @@ struct InstalledAppsView: View {
                 StoreLoadFailure(message: message)
             } else if apps.isEmpty {
                 EmptyState(
-                    symbol: "square.dashed",
-                    title: "Nothing from the store yet",
+                    title: "No apps yet",
                     message: "Apps you install from Discover show up here, along with any you already have."
                 )
             } else {
@@ -254,7 +250,7 @@ struct AppDetailView: View {
                         .lineLimit(2)
                     Text(app.summary)
                         .text(.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: Space.s) {
@@ -272,17 +268,8 @@ struct AppDetailView: View {
             .padding(.bottom, Space.xs)
 
             if case .failed(let message) = store.activity[app.id] {
-                Label {
-                    Text(message)
-                        .text(.detail)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    // Orange, like failures everywhere else. Yellow is for cautions.
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.orange)
-                }
+                FailureText(message)
+                    .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Space.xs)
                 .padding(.top, -Space.m)
             }
@@ -329,11 +316,16 @@ struct AppDetailView: View {
                 .padding(.leading, Space.xs)
             }
 
-            Text("App details come from Homebrew Cask, a public list kept by volunteers. MacKit downloads the app from the address above, the same one its maker publishes.")
-                .text(.detail)
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Space.xs)
+            VStack(alignment: .leading, spacing: Space.s) {
+                if app.mayHoldLicense {
+                    Text("If this app's disk image opens with a license agreement, MacKit skips it without showing it to you. The agreement can still apply, so look for it on the maker's website.")
+                }
+                Text("App details come from Homebrew Cask, a public list kept by volunteers. MacKit downloads the app from the address above, the same one its maker publishes.")
+            }
+            .text(.detail)
+            .foregroundStyle(.quiet)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Space.xs)
         }
         .navigationTitle(app.name)
         .onKeyPress(.escape) {
@@ -356,11 +348,11 @@ struct AppDetailView: View {
     private func fact(_ name: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text(name)
-                .text(.label)
+                .text(.body)
             Spacer(minLength: Space.l)
             Text(value)
-                .text(.label)
-                .foregroundStyle(.secondary)
+                .text(.body)
+                .foregroundStyle(.quiet)
                 .multilineTextAlignment(.trailing)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -393,13 +385,15 @@ struct AppCard: View {
                     AppIcon(app: app, size: 48)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(app.name)
-                            .font(.system(size: 13, weight: .semibold))
+                            .text(.heading)
                             .lineLimit(1)
-                        Text(failure ?? app.summary)
-                            .text(.detail)
-                            .foregroundStyle(failure != nil ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                            .lineLimit(2)
-                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
+                        Group {
+                            if let failure { FailureText(failure) } else { Text(app.summary) }
+                        }
+                        .text(.detail)
+                        .foregroundStyle(.quiet)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
                     }
                 }
                 .contentShape(.rect)
@@ -442,12 +436,14 @@ struct AppRow: View {
                     AppIcon(app: app, size: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(app.name)
-                            .text(.label)
+                            .text(.body)
                             .lineLimit(1)
-                        Text(failure ?? versionLine(store))
-                            .text(.detail)
-                            .foregroundStyle(failure != nil ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                            .lineLimit(2)
+                        Group {
+                            if let failure { FailureText(failure) } else { Text(versionLine(store)) }
+                        }
+                        .text(.detail)
+                        .foregroundStyle(.quiet)
+                        .lineLimit(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -457,12 +453,6 @@ struct AppRow: View {
             .accessibilityHint("Shows details about \(app.name).")
 
             GetButton(app: app)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.tertiary)
-                .contentShape(.rect)
-                .onTapGesture { model.openApp(app.id) }
-                .accessibilityHidden(true)
         }
         .padding(.horizontal, Layout.cardInset)
         .padding(.vertical, Space.s + 2)
@@ -535,8 +525,7 @@ struct AppIcon: View {
                     .font(.system(size: tile * 0.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .frame(width: tile, height: tile)
-                    .background(Self.color(for: app.id).gradient, in: shape)
-                    .overlay { shape.strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
+                    .background(Self.color(for: app.id), in: shape)
             }
         }
         .frame(width: size, height: size)
@@ -572,7 +561,8 @@ struct AppIcon: View {
     }
 }
 
-/// The store's button shape: a capsule, tinted for the main action.
+/// The store's button shape: a capsule, tinted when an app wants attention:
+/// an update to install, or a download to try again.
 struct PillButtonStyle: ButtonStyle {
     var isTinted = false
     var isLarge = false
@@ -584,8 +574,8 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: isLarge ? 13 : 12, weight: .semibold))
-            .foregroundStyle(isTinted ? Color.accentColor : .primary)
+            .text(isLarge ? .body : .detail)
+            .foregroundStyle(.primary)
             .lineLimit(1)
             .padding(.horizontal, width == nil ? (isLarge ? 18 : 14) : 0)
             .frame(minWidth: width ?? (isLarge ? 78 : 58))
@@ -655,7 +645,7 @@ struct GetButton: View {
                         .accessibilityLabel("Open \(app.name)")
                 } else {
                     Button("Get") { store.install(app) }
-                        .buttonStyle(PillButtonStyle(isTinted: true, isLarge: isLarge, width: width))
+                        .buttonStyle(PillButtonStyle(isLarge: isLarge, width: width))
                         .accessibilityLabel("Get \(app.name)")
                 }
             }
@@ -688,9 +678,8 @@ private struct ProgressPill: View {
                 .animation(reduceMotion ? nil : .linear(duration: 0.15), value: fraction)
             if let fraction {
                 Text("\(Int(fraction * 100))%")
-                    .font(.system(size: isLarge ? 13 : 12, weight: .semibold))
+                    .text(isLarge ? .body : .detail)
                     .monospacedDigit()
-                    .foregroundStyle(Color.accentColor)
                     .contentTransition(.identity)
                     .animation(nil, value: fraction)
             } else {

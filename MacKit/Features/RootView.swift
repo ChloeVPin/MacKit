@@ -10,7 +10,7 @@ struct RootView: View {
 
         NavigationSplitView {
             Sidebar()
-                .navigationSplitViewColumnWidth(min: 236, ideal: 240, max: 290)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 290)
         } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -28,7 +28,7 @@ struct CategoryView: View {
         }
 
         Page {
-            PageHeader(symbol: category.symbol, title: category.title, subtitle: category.blurb) {
+            PageHeader(title: category.title, note: tweaks.isEmpty ? nil : Self.note(for: tweaks)) {
                 MoreButton(items: [
                     .init(title: "Reset \(category.title) to Defaults", isEnabled: customized > 0) {
                         model.resetToDefaults(category)
@@ -43,7 +43,6 @@ struct CategoryView: View {
             if tweaks.isEmpty {
                 // Every setting here depends on hardware this Mac doesn't have.
                 EmptyState(
-                    symbol: category.symbol,
                     title: "Nothing to change on this Mac",
                     message: "These settings are for hardware this Mac doesn't have."
                 )
@@ -55,7 +54,7 @@ struct CategoryView: View {
                     if customized > 0 {
                         // The same word as the count on Home: settings that
                         // differ from the default, not changes waiting for review.
-                        chip("Customized", .changed, count: customized)
+                        chip("Customized", .changed)
                     }
                     if sections.count > 1 {
                         ForEach(sections, id: \.self) { section in
@@ -75,8 +74,18 @@ struct CategoryView: View {
         }
     }
 
-    private func chip(_ title: String, _ value: Filter, count: Int? = nil) -> some View {
-        Chip(title: title, count: count, isSelected: shown == value) {
+    /// How changes on this page are made: as you go, after a review, or some
+    /// of each.
+    static func note(for tweaks: [Tweak]) -> Text {
+        let waiting = tweaks.count { !$0.appliesInstantly }
+        if waiting == 0 { return Text("Changes are saved as you make them.") }
+        if waiting == tweaks.count { return Text("Changes here wait for your review.") }
+        return Text("Settings marked \(WaitMark.image) wait for your review. The rest are saved as you change them.")
+            .accessibilityLabel(Text("Some settings wait for your review. The rest are saved as you change them."))
+    }
+
+    private func chip(_ title: String, _ value: Filter) -> some View {
+        Chip(title: title, isSelected: shown == value) {
             withAnimation(Motion.state) { filter = value }
         }
     }
@@ -92,15 +101,13 @@ struct SearchResultsView: View {
         Page {
             if results.isEmpty {
                 EmptyState(
-                    symbol: "magnifyingglass",
                     title: "No settings match “\(query)”",
                     message: "Try a broader word, like “dock” or “screenshot”."
                 )
             } else {
                 PageHeader(
-                    symbol: "magnifyingglass",
-                    title: "Results",
-                    subtitle: "\(results.count) \(results.count == 1 ? "setting matches" : "settings match") “\(query)”"
+                    title: "\(results.count) \(results.count == 1 ? "setting matches" : "settings match") “\(query)”",
+                    note: CategoryView.note(for: results)
                 )
                 TweakSections(tweaks: results, showsCategory: true)
             }

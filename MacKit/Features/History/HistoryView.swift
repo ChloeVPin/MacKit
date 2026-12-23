@@ -9,15 +9,10 @@ struct HistoryView: View {
         let records = model.history
 
         Page {
-            PageHeader(
-                symbol: Destination.history.symbol,
-                title: "History",
-                subtitle: "Everything MacKit has changed on this Mac."
-            )
+            PageHeader(title: "History", note: records.isEmpty ? nil : Text("Every setting MacKit has changed on this Mac."))
 
             if records.isEmpty {
                 EmptyState(
-                    symbol: "clock.arrow.circlepath",
                     title: "No changes yet",
                     message: "Changes you apply are kept here with the value they replaced, so you can always undo them."
                 )
@@ -82,15 +77,13 @@ private struct EntryRow: View {
         let isUndone = entry.revertedAt != nil
 
         HStack(alignment: .center, spacing: Space.m) {
-            IconTile(symbol: entry.category.symbol, size: 22)
-
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
-                    .text(.label)
+                    .text(.body)
                     .lineLimit(2)
                 Text(detailLine)
                     .text(.detail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,7 +93,7 @@ private struct EntryRow: View {
                 if isUndone {
                     Text("Undone")
                         .text(.detail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quiet)
                 } else if entry.canRevert, model.tweak(entry.tweakID) != nil {
                     Button("Undo") {
                         model.beginUndo(of: [entry], in: record)
@@ -110,7 +103,7 @@ private struct EntryRow: View {
                 } else {
                     Text("Can't undo")
                         .text(.detail)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.quiet)
                         .help(entry.canRevert
                             ? "This setting isn't available on this Mac."
                             : "MacKit couldn't read this setting's earlier value, so there's nothing exact to put back.")
@@ -120,7 +113,6 @@ private struct EntryRow: View {
             // insist on its own width or it gets squeezed to nothing.
             .fixedSize()
         }
-        .opacity(isUndone ? 0.55 : 1)
         .padding(.horizontal, Layout.cardInset)
         .padding(.vertical, Space.s + 1)
         .frame(minHeight: 46)

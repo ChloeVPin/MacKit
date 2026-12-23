@@ -12,9 +12,6 @@ enum Destination: Hashable {
     case category(TweakCategory)
     case history
 
-    /// Every destination, in sidebar order.
-    static let all: [Destination] = [.home, .discover, .installed] + TweakCategory.allCases.map(Destination.category) + [.history]
-
     var isStore: Bool { self == .discover || self == .installed }
 }
 
@@ -483,6 +480,13 @@ final class AppModel {
         )
     }
 
+    /// Takes one change out of the open review. It isn't made, and if it was
+    /// waiting, it stops waiting.
+    func removeFromReview(_ id: Tweak.ID) {
+        guard let session = review, session.remove(id) else { return }
+        if case .apply = session.kind { pending[id] = nil }
+    }
+
     /// Starts a review that puts the given history entries back to what they
     /// were before MacKit changed them.
     func beginUndo(of entries: [HistoryEntry], in record: HistoryRecord) {
@@ -557,7 +561,7 @@ final class AppModel {
 
 // MARK: Wording
 
-/// How a change reads in a sentence, in the three tenses the app needs.
+/// How a change reads in a sentence.
 enum ChangeWording {
     private static func isSwitch(_ from: String, _ to: String) -> Bool {
         Set([from, to]) == ["On", "Off"]
@@ -567,11 +571,6 @@ enum ChangeWording {
     static func location(category: TweakCategory, section: String?) -> String {
         guard let section, !section.isEmpty, section != category.title else { return category.title }
         return "\(category.title) · \(section)"
-    }
-
-    /// What applying will do: "Turn on", "Change to Gallery".
-    static func action(from: String, to: String) -> String {
-        isSwitch(from, to) ? "Turn \(to.lowercased())" : "Change to \(to)"
     }
 
     /// What was done: "Turned on", "Changed from PNG to JPEG".

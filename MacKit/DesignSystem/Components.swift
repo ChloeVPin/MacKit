@@ -1,43 +1,25 @@
 import MacKitCore
 import SwiftUI
 
-/// A quiet, neutral tile holding a symbol. It gives a page or a row a face
-/// without adding color, so the accent stays the only color in the window.
-struct IconTile: View {
-    let symbol: String
-    var size: CGFloat = 22
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.5, weight: .medium))
-            .foregroundStyle(.primary.opacity(0.85))
-            .frame(width: size, height: size)
-            .background(.primary.opacity(0.07), in: shape)
-            .overlay { shape.strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
-            .accessibilityHidden(true)
-    }
-}
-
 extension TweakCategory {
     var symbol: String {
         switch self {
-        case .finder: "folder.fill"
+        case .finder: "folder"
         case .desktop: "menubar.dock.rectangle"
         case .dock: "dock.rectangle"
-        case .missionControl: "rectangle.3.group.fill"
+        case .missionControl: "rectangle.3.group"
         case .windows: "macwindow"
-        case .appearance: "paintpalette.fill"
+        case .appearance: "paintpalette"
         case .menuBar: "menubar.rectangle"
-        case .sound: "speaker.wave.2.fill"
-        case .keyboard: "keyboard.fill"
-        case .trackpad: "hand.point.up.left.fill"
+        case .sound: "speaker.wave.2"
+        case .keyboard: "keyboard"
+        case .trackpad: "hand.point.up.left"
         case .screenshots: "camera.viewfinder"
-        case .apps: "square.grid.2x2.fill"
+        case .apps: "square.grid.2x2"
         case .accessibility: "accessibility"
         case .power: "battery.75percent"
         case .sharing: "network"
-        case .security: "lock.shield.fill"
+        case .security: "lock.shield"
         case .updates: "arrow.triangle.2.circlepath"
         case .system: "power"
         }
@@ -64,13 +46,15 @@ struct Card<Content: View>: View {
 
 /// The hairline between two rows in a card.
 struct RowDivider: View {
+    var inset = Layout.cardInset
+
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Rectangle()
             .fill(.primary.opacity(contrast == .increased ? 0.22 : 0.08))
             .frame(height: 1)
-            .padding(.leading, Layout.cardInset)
+            .padding(.leading, inset)
     }
 }
 
@@ -92,37 +76,26 @@ struct CardSection<Content: View>: View {
     }
 }
 
-/// One choice in a row of filters: a capsule that fills in when selected.
+/// One choice in a row of filters. Plain text until it's the chosen one.
 struct Chip: View {
     let title: String
-    var count: Int?
     let isSelected: Bool
     let action: () -> Void
 
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let borderOpacity = contrast == .increased ? 0.28 : 0.06
         Button(action: action) {
-            HStack(spacing: Space.xs + 1) {
-                Text(title)
-                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
-                if let count {
-                    Text(count, format: .number)
-                        .font(.system(size: 11, weight: .medium))
-                        .monospacedDigit()
-                        .opacity(0.6)
-                }
-            }
-            .foregroundStyle(isSelected ? Color(nsColor: .windowBackgroundColor) : .primary)
-            .padding(.horizontal, Space.m)
-            .frame(height: 26)
-            .background(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.card), in: .capsule)
-            .overlay { Capsule().strokeBorder(.primary.opacity(borderOpacity), lineWidth: isSelected ? 0 : 1) }
-            .contentShape(.capsule)
+            Text(title)
+                .text(.detail)
+                .foregroundStyle(isSelected ? Color.primary : .quiet)
+                .padding(.horizontal, Space.m)
+                .frame(height: 26)
+                .background(Color.primary.opacity(isSelected ? 0.09 : 0), in: .capsule)
+                .overlay { Capsule().strokeBorder(.primary, lineWidth: isSelected && contrast == .increased ? 1 : 0) }
+                .contentShape(.capsule)
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(count.map { "\(title), \($0)" } ?? title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -133,9 +106,10 @@ struct ChipBar<Content: View>: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: Space.xs + 2) { content }
-                .padding(.vertical, 1)
+            HStack(spacing: Space.xxs) { content }
                 .padding(.trailing, Space.l)
+                // Room for the focus ring, which the scroll view would clip.
+                .padding(Space.xxs)
         }
         .scrollIndicators(.never)
         .mask {
@@ -145,6 +119,7 @@ struct ChipBar<Content: View>: View {
                     .frame(width: Space.l)
             }
         }
+        .padding(-Space.xxs)
         .padding(.top, -Space.s)
     }
 }
@@ -180,8 +155,8 @@ struct QuietLinkStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(isHovered || configuration.isPressed ? .primary : .secondary)
+            .text(.detail)
+            .foregroundStyle(isHovered || configuration.isPressed ? Color.primary : .quiet)
             .contentShape(.rect)
             .onHover { isHovered = $0 }
             .animation(Motion.fade, value: isHovered)
@@ -207,63 +182,74 @@ struct Page<Content: View>: View {
     }
 }
 
-/// The title block at the top of a page.
+/// The title at the top of a page, with one line under it when there is
+/// something to say.
 struct PageHeader<Accessory: View>: View {
-    let symbol: String
     let title: String
-    let subtitle: String
+    var note: Text?
     @ViewBuilder var accessory: Accessory
 
     var body: some View {
-        HStack(alignment: .center, spacing: Space.l) {
-            IconTile(symbol: symbol, size: 46)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .top, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
                     .text(.title)
                     .lineLimit(2)
-                Text(subtitle)
-                    .text(.body)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                if let note {
+                    note
+                        .text(.body)
+                        .foregroundStyle(.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .padding(.leading, Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             accessory
         }
-        .padding(.bottom, Space.xs)
     }
 }
 
 extension PageHeader where Accessory == EmptyView {
-    init(symbol: String, title: String, subtitle: String) {
-        self.init(symbol: symbol, title: title, subtitle: subtitle) { EmptyView() }
+    init(title: String, note: Text? = nil) {
+        self.init(title: title, note: note) { EmptyView() }
     }
 }
 
 /// A centered message for a page that has nothing to show yet.
 struct EmptyState: View {
-    let symbol: String
     let title: String
     let message: String
 
     var body: some View {
-        VStack(spacing: Space.s) {
-            Image(systemName: symbol)
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(.tertiary)
-                .padding(.bottom, Space.xs)
+        VStack(spacing: Space.xs) {
             Text(title)
-                .font(.system(size: 17, weight: .semibold))
+                .text(.subtitle)
             Text(message)
                 .text(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                .foregroundStyle(.quiet)
                 .frame(maxWidth: 340)
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.vertical, Space.xxxl)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// What went wrong with one thing, under that thing. The symbol carries the
+/// color, so the words stay readable.
+struct FailureText: View {
+    let message: String
+
+    init(_ message: String) { self.message = message }
+
+    var body: some View {
+        Text("\(Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(.orange)) \(message)")
+            .text(.detail)
+            .foregroundStyle(.quiet)
+            .accessibilityLabel(message)
     }
 }
 
@@ -290,8 +276,8 @@ struct MoreButton: View {
             anchor.show(items)
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .text(.heading)
+                .foregroundStyle(.quiet)
                 .frame(width: 28, height: 28)
                 .background(.card, in: .circle)
                 .overlay { Circle().strokeBorder(.primary.opacity(contrast == .increased ? 0.28 : 0.06)) }
