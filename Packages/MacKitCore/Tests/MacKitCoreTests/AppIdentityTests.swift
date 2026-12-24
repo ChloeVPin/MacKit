@@ -60,6 +60,7 @@ import Testing
         for _ in 0..<5 { repository.deleteLastPathComponent() }
         let project = try String(contentsOf: repository.appending(path: "MacKit.xcodeproj/project.pbxproj"), encoding: .utf8)
         let identifiers = project.matches(of: /PRODUCT_BUNDLE_IDENTIFIER = (.+);/).map { String($0.output.1) }
+            .filter { $0 != "\(AppIdentity.current).tests" }
         #expect(identifiers == [AppIdentity.current, AppIdentity.current])
     }
 }

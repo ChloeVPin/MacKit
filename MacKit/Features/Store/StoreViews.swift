@@ -215,7 +215,7 @@ struct InstalledAppsView: View {
         }
         .task {
             await store.loadIfNeeded()
-            store.refreshInstalled()
+            await store.refreshInstalled()
         }
     }
 

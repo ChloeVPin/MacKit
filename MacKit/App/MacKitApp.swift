@@ -45,7 +45,6 @@ struct MacKitApp: App {
                     Task {
                         if model.destination.isStore {
                             await model.store.reload()
-                            model.store.refreshInstalled()
                         } else {
                             await model.refresh()
                         }

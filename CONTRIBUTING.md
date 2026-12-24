@@ -17,7 +17,10 @@ Read [`Docs/notes.md`](Docs/notes.md) first. It says how MacKit works, what was 
 
   ```bash
   swift test --package-path Packages/MacKitCore
+  xcodebuild test -project MacKit.xcodeproj -scheme MacKit -destination 'platform=macOS' -derivedDataPath build
   ```
+
+  The first tests the engine, the second the app around it. Neither opens a window or changes a setting.
 
 - A few test suites are off by default because they reach the real Mac. Leave them off unless you mean it:
   - `MACKIT_LIVE=1` reads every setting from this Mac. Nothing is changed.

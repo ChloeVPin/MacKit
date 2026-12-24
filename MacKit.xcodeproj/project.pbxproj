@@ -8,17 +8,39 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000010 /* MacKitCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* MacKitCore */; };
+		A10000000000000000000013 /* MacKitCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000014 /* MacKitCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000020 /* MacKit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000021 /* MacKitCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = MacKitCore; path = Packages/MacKitCore; sourceTree = "<group>"; };
+		A10000000000000000000022 /* MacKitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A10000000000000000000032 /* Exceptions for "MacKit" folder in "MacKitTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				App/MacKitApp.swift,
+				AppIcon.icon,
+				Assets.xcassets,
+			);
+			target = A10000000000000000000061 /* MacKitTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000030 /* MacKit */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000032 /* Exceptions for "MacKit" folder in "MacKitTests" target */,
+			);
 			path = MacKit;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000031 /* MacKitTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MacKitTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -32,6 +54,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000043 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000013 /* MacKitCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -39,6 +69,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000030 /* MacKit */,
+				A10000000000000000000031 /* MacKitTests */,
 				A10000000000000000000052 /* Packages */,
 				A10000000000000000000051 /* Products */,
 			);
@@ -48,6 +79,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000020 /* MacKit.app */,
+				A10000000000000000000022 /* MacKitTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -86,6 +118,29 @@
 			productReference = A10000000000000000000020 /* MacKit.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A10000000000000000000061 /* MacKitTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000092 /* Build configuration list for PBXNativeTarget "MacKitTests" */;
+			buildPhases = (
+				A10000000000000000000044 /* Sources */,
+				A10000000000000000000043 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000030 /* MacKit */,
+				A10000000000000000000031 /* MacKitTests */,
+			);
+			name = MacKitTests;
+			packageProductDependencies = (
+				A10000000000000000000014 /* MacKitCore */,
+			);
+			productName = MacKitTests;
+			productReference = A10000000000000000000022 /* MacKitTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -97,6 +152,9 @@
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					A10000000000000000000060 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					A10000000000000000000061 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -119,6 +177,7 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000060 /* MacKit */,
+				A10000000000000000000061 /* MacKitTests */,
 			);
 		};
 /* End PBXProject section */
@@ -135,6 +194,13 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		A10000000000000000000041 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000044 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -253,6 +319,40 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000084 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chloe.mackit.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000085 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chloe.mackit.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -274,6 +374,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A10000000000000000000092 /* Build configuration list for PBXNativeTarget "MacKitTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000084 /* Debug */,
+				A10000000000000000000085 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -285,6 +394,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A10000000000000000000011 /* MacKitCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MacKitCore;
+		};
+		A10000000000000000000014 /* MacKitCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MacKitCore;
 		};

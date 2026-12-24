@@ -263,7 +263,12 @@ final class StoreModel {
     }()
     @ObservationIgnored private var iconless: Set<StoreApp.ID> = []
     @ObservationIgnored private var tasks: [StoreApp.ID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var didLoad = false
+    /// The list being loaded, if it is. It belongs to the store and not to
+    /// the page that asked, so leaving the page doesn't cut it short.
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    /// Counts the changes to the list and to what's installed, so a search
+    /// that overlapped one can tell that its answer is out of date.
+    @ObservationIgnored private var changeCount = 0
 
     init(backend: any StoreBackend) {
         self.backend = backend
@@ -271,16 +276,29 @@ final class StoreModel {
 
     // MARK: Loading
 
-    /// Loads the list the first time a store screen appears. A saved copy
+    /// Loads the list when a store screen appears without one. A saved copy
     /// shows at once while a fresh one is fetched.
     func loadIfNeeded() async {
-        guard !didLoad else { return }
-        didLoad = true
-        if let saved = try? await backend.apps(cachedOnly: true), !saved.isEmpty { await show(saved) }
-        await reload()
+        guard loading != nil || phase != .ready else { return }
+        await load(savedFirst: true)
     }
 
     func reload() async {
+        await load(savedFirst: false)
+    }
+
+    /// Loads the list, or waits for the load that is already running.
+    private func load(savedFirst: Bool) async {
+        let task = loading ?? Task {
+            if savedFirst, let saved = try? await backend.apps(cachedOnly: true), !saved.isEmpty { await show(saved) }
+            await fetch()
+            loading = nil
+        }
+        loading = task
+        await task.value
+    }
+
+    private func fetch() async {
         if phase == .ready { iconless.removeAll() }
         if apps.isEmpty { phase = .loading }
         do {
@@ -293,8 +311,7 @@ final class StoreModel {
     /// Puts a list on screen. The first time, the page stays on its spinner
     /// until the icons for the front page are in, so it appears all at once.
     private func show(_ list: [StoreApp]) async {
-        apps = list.sorted { $0.installs > $1.installs }
-        refreshInstalled()
+        await findInstalled(in: list.sorted { $0.installs > $1.installs })
         if phase != .ready {
             await loadIcons(for: frontApps, waitingUpTo: .seconds(6))
         }
@@ -362,10 +379,46 @@ final class StoreModel {
         iconRevisions[id, default: 0] += 1
     }
 
-    func refreshInstalled() {
-        installed = Dictionary(uniqueKeysWithValues: apps.compactMap { app in
+    /// Looks through Applications again, for apps that came or went without
+    /// MacKit.
+    func refreshInstalled() async {
+        await findInstalled()
+    }
+
+    /// Finds which apps are installed, then shows the answer, together with
+    /// `list` if there is a new one.
+    private func findInstalled(in list: [StoreApp]? = nil) async {
+        var found: [StoreApp.ID: String]
+        var count: Int
+        repeat {
+            count = changeCount
+            found = await installedVersions(of: list ?? apps)
+        } while count != changeCount
+        if let list {
+            apps = list
+            changeCount += 1
+        }
+        installed = found
+    }
+
+    /// Thousands of apps are looked for, so this stays off the main thread.
+    @concurrent
+    private func installedVersions(of apps: [StoreApp]) async -> [StoreApp.ID: String] {
+        Dictionary(uniqueKeysWithValues: apps.compactMap { app in
             backend.installedVersion(of: app).map { (app.id, $0) }
         })
+    }
+
+    /// Reads one app again after MacKit installed or removed it. A few apps
+    /// are on offer more than once under the same file name, so those are
+    /// read again too.
+    private func didChange(_ app: StoreApp) {
+        let files = Set(app.bundles.map(\.installedName))
+        for other in apps where !files.isDisjoint(with: other.bundles.map(\.installedName)) {
+            installed[other.id] = backend.installedVersion(of: other)
+            invalidateIcon(for: other.id)
+        }
+        changeCount += 1
     }
 
     // MARK: Reading
@@ -453,9 +506,8 @@ final class StoreModel {
                 }
                 tasks[app.id] = nil
                 activity[app.id] = nil
-                refreshInstalled()
-                // The real icon replaces whatever stood in for it.
-                invalidateIcon(for: app.id)
+                // The real icon replaces whatever stood in for it, too.
+                didChange(app)
             } catch {
                 tasks[app.id] = nil
                 activity[app.id] = error == .cancelled ? nil : .failed(error.explanation)
@@ -476,8 +528,7 @@ final class StoreModel {
     /// and retrying here would install the app again.
     func uninstall(_ app: StoreApp) throws(InstallError) {
         try backend.uninstall(app)
-        refreshInstalled()
-        invalidateIcon(for: app.id)
+        didChange(app)
     }
 
     func open(_ app: StoreApp) {
