@@ -209,7 +209,7 @@ struct InstalledAppsView: View {
                 }
                 let current = apps.filter { !store.hasUpdate($0) }
                 if !current.isEmpty {
-                    list(updates.isEmpty ? "On This Mac" : "Up to Date", current)
+                    list("On This Mac", current)
                 }
             }
         }
@@ -255,6 +255,12 @@ struct AppDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: Space.s) {
                         GetButton(app: app, isLarge: true)
+                        // For an app whose own updater hasn't got there yet.
+                        if app.updatesItself, store.hasNewerVersion(app), store.activity[app.id] == nil {
+                            Button("Update") { store.install(app) }
+                                .buttonStyle(PillButtonStyle(isLarge: true))
+                                .accessibilityLabel("Update \(app.name)")
+                        }
                         if let homepage = app.homepage {
                             Button("Website") { openURL(homepage) }
                                 .buttonStyle(PillButtonStyle(isLarge: true))

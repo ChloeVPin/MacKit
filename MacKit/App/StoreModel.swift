@@ -435,7 +435,15 @@ final class StoreModel {
         }
     }
 
+    /// Whether the app is waiting for the user to update it. Apps that update
+    /// themselves aren't: they get there on their own, often before the list
+    /// does.
     func hasUpdate(_ app: StoreApp) -> Bool {
+        !app.updatesItself && hasNewerVersion(app)
+    }
+
+    /// Whether the list has a newer version than the one on this Mac.
+    func hasNewerVersion(_ app: StoreApp) -> Bool {
         installed[app.id].map { isVersion(app.displayVersion, newerThan: $0) } ?? false
     }
 
@@ -546,7 +554,12 @@ final class StoreModel {
 /// the network.
 nonisolated final class SampleStoreBackend: StoreBackend, @unchecked Sendable {
     private let lock = NSLock()
-    private var versions: [String: String] = ["rectangle": "0.80", "iina": "1.4.1", "visual-studio-code": "1.146.0"]
+    private var versions: [String: String] = ["rectangle": "0.80", "iina": "1.4.1", "visual-studio-code": "1.146.0", "discord": "0.0.360"]
+    /// Apps on the shelf that keep themselves up to date.
+    private let updateThemselves: Set = [
+        "visual-studio-code", "google-chrome", "obsidian", "firefox", "raycast", "spotify", "discord", "slack", "figma", "1password",
+        "chatgpt", "claude", "notion", "zed", "signal",
+    ]
     private let fails: Bool
 
     init(fails: Bool = false) {
@@ -587,7 +600,7 @@ nonisolated final class SampleStoreBackend: StoreBackend, @unchecked Sendable {
                 downloadURL: URL(string: "https://downloads.example.com/\(id).dmg")!,
                 checksum: hasChecksum ? String(repeating: "a", count: 64) : nil,
                 bundles: [.init(source: "\(name).app", installedName: "\(name).app")], minimumSystem: 14,
-                updatesItself: hasChecksum, installs: installs, category: category
+                updatesItself: updateThemselves.contains(id), installs: installs, category: category
             )
         }
     }

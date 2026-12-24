@@ -106,4 +106,18 @@ import Testing
         #expect(store.installed.isEmpty)
         #expect(backend.lookups.map(\.file) == ["Clock.app", "Clock.app"])
     }
+
+    // MARK: Updates
+
+    @Test func `an app that updates itself isn't counted as an update`() async {
+        let clock = PretendStore.app("Clock"), browser = PretendStore.app("Browser", updatesItself: true)
+        let backend = PretendStore([clock, browser], installed: ["Clock.app": "1.0", "Browser.app": "1.0"])
+        let store = StoreModel(backend: backend)
+        await store.loadIfNeeded()
+
+        #expect(store.hasUpdate(clock))
+        #expect(!store.hasUpdate(browser))
+        #expect(store.hasNewerVersion(browser), "Its own page still offers the newer version")
+        #expect(store.updateCount == 1)
+    }
 }
