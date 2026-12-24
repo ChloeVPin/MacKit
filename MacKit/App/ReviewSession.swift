@@ -82,6 +82,23 @@ final class ReviewSession: Identifiable {
         rows.count { didFail($0.id) }
     }
 
+    var headline: String {
+        func changes(_ count: Int) -> String { "\(count) \(count == 1 ? "change" : "changes")" }
+        switch phase {
+        case .reviewing:
+            return "\(kind.isUndo ? "Undo" : "Apply") \(changes(rows.count))?"
+        case .running:
+            return kind.isUndo ? "Undoing…" : "Applying…"
+        case .finished:
+            let verb = kind.isUndo ? "undone" : "applied"
+            if failedCount == 0 { return "\(changes(appliedCount)) \(verb)" }
+            // Never "nothing was changed": an administrator command can stop
+            // halfway, and what it did until then stays.
+            if appliedCount == 0 { return "\(changes(failedCount)) didn't go through" }
+            return "\(appliedCount) \(verb), \(failedCount) didn't go through"
+        }
+    }
+
     private func didFail(_ id: Tweak.ID) -> Bool {
         if case .finished(.failed) = progress[id] { true } else { false }
     }

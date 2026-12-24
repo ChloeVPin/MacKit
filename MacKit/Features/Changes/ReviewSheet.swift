@@ -49,7 +49,7 @@ struct ReviewSheet: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(headline)
+                Text(session.headline)
                     .text(.title)
                 Text(subhead)
                     .text(.body)
@@ -57,24 +57,6 @@ struct ReviewSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .contentTransition(.opacity)
-        }
-    }
-
-    private var headline: String {
-        let count = session.rows.count
-        let noun = count == 1 ? "change" : "changes"
-        switch session.phase {
-        case .reviewing:
-            return session.kind.isUndo ? "Undo \(count) \(noun)?" : "Apply \(count) \(noun)?"
-        case .running:
-            return session.kind.isUndo ? "Undoing…" : "Applying…"
-        case .finished:
-            let applied = session.appliedCount
-            let failed = session.failedCount
-            let verb = session.kind.isUndo ? "undone" : "applied"
-            if failed == 0 { return "\(applied) \(applied == 1 ? "change" : "changes") \(verb)" }
-            if applied == 0 { return "Nothing was changed" }
-            return "\(applied) \(verb), \(failed) didn't go through"
         }
     }
 
