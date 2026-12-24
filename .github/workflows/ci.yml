@@ -32,15 +32,24 @@ jobs:
   # The two jobs share nothing, so they run side by side. The whole run
   # takes as long as the slower one.
   test:
-    name: Engine tests
+    name: Tests
     runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The tests use an in-memory Mac and locally built fake apps.
       # Nothing on the runner is changed and nothing is downloaded.
-      - name: Test
+      - name: Engine tests
         run: swift test --package-path Packages/MacKitCore --parallel
+      - name: App tests
+        run: |
+          xcodebuild test \
+            -project MacKit.xcodeproj -scheme MacKit \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath build \
+            -disableAutomaticPackageResolution -skipPackageUpdates \
+            -quiet \
+            COMPILER_INDEX_STORE_ENABLE=NO
 
   build:
     name: App and disk image
