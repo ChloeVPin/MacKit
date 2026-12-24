@@ -39,6 +39,12 @@ public struct SystemPreferenceStore: PreferenceStoring {
         guard !domain.requiresAdministrator, case .preferences(let name, let user, let host) = domain.location else {
             throw .preferenceWriteFailed(domain: domain.commandLineName, key: key)
         }
+        // macOS reports a write to a locked file as done, and from then on
+        // reads the new value back to this app while the file keeps the old
+        // one. So the lock is looked for first.
+        if let file = domain.file, Self.isLocked(file) {
+            throw .preferenceWriteFailed(domain: domain.commandLineName, key: key)
+        }
         if let topKey = path.first {
             let existing = (CFPreferencesCopyValue(topKey as CFString, name, user, host) as? [String: Any]) ?? [:]
             let updated = Self.updating(existing, along: path.dropFirst(), key: key, to: value)
@@ -49,6 +55,12 @@ public struct SystemPreferenceStore: PreferenceStoring {
         guard CFPreferencesSynchronize(name, user, host) else {
             throw .preferenceWriteFailed(domain: domain.commandLineName, key: key)
         }
+    }
+
+    private static func isLocked(_ file: URL) -> Bool {
+        var info = stat()
+        guard lstat(file.path(percentEncoded: false), &info) == 0 else { return false }
+        return info.st_flags & UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND) != 0
     }
 
     /// Updates a single leaf inside a nested preference dictionary without
@@ -94,6 +106,33 @@ extension PreferenceDomain {
             return .file(URL(filePath: path + ".plist"))
         }
     }
+}
+
+extension PreferenceDomain {
+    /// The file in the user's Preferences folder that holds the domain.
+    ///
+    /// `nil` for shared files, which are written as root, and for apps that
+    /// keep theirs in a container, where even looking can make macOS ask the
+    /// user for access.
+    var file: URL? {
+        let name: String
+        switch self {
+        case .global: name = ".GlobalPreferences"
+        case .currentHostGlobal: name = "ByHost/.GlobalPreferences.\(Self.hostID)"
+        case .app(let identifier) where !Catalog.isProtected(identifier): name = identifier
+        case .currentHost(let identifier) where !Catalog.isProtected(identifier): name = "ByHost/\(identifier).\(Self.hostID)"
+        case .app, .currentHost, .system: return nil
+        }
+        return URL(filePath: name + ".plist", relativeTo: .libraryDirectory.appending(path: "Preferences", directoryHint: .isDirectory))
+    }
+
+    /// The identifier macOS puts in the names of files that belong to one Mac.
+    private static let hostID: String = {
+        var id = uuid_t(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        var wait = timespec(tv_sec: 1, tv_nsec: 0)
+        withUnsafeMutableBytes(of: &id) { _ = gethostuuid($0.baseAddress!.assumingMemoryBound(to: UInt8.self), &wait) }
+        return UUID(uuid: id).uuidString
+    }()
 }
 
 extension PreferenceValue {
