@@ -185,38 +185,25 @@ private struct NumberControl: View {
     let hint: String
 
     @Environment(AppModel.self) private var model
-    /// Where the thumb is while it's being dragged. The setting only takes
-    /// stepped values, and feeding those straight back to the slider makes
-    /// the thumb jump from step to step behind the pointer.
-    @State private var dragged: Double?
-    @State private var isDragging = false
+    @State private var thumb = SliderThumb()
 
     var body: some View {
         let stored = model.number(for: tweak, input)
-        let shown = dragged.map(input.snapped) ?? stored
+        let shown = thumb.position.map(input.snapped) ?? stored
         HStack(spacing: Space.s) {
             // No `step`: SwiftUI draws a tick for every step, which turns a
             // fine-grained slider into a comb. The model snaps instead.
             Slider(
                 value: Binding(
-                    get: { dragged ?? stored },
-                    set: { new in
-                        let previous = dragged.map(input.snapped) ?? stored
-                        dragged = new
-                        // Only tell the model when the stepped value moves on.
-                        if input.snapped(new) != previous { model.setNumber(new, for: tweak, input) }
-                    }
+                    get: { thumb.position ?? stored },
+                    set: { choose(thumb.move(to: $0, from: stored, input)) }
                 ),
                 in: input.range,
-                onEditingChanged: { isEditing in
-                    isDragging = isEditing
-                    if !isEditing { dragged = nil }
+                onEditingChanged: { isDragging in
+                    if isDragging { thumb.grab() } else { choose(thumb.letGo(from: stored, input)) }
                 }
             )
-            // Arrow keys and Undo change the value without a drag.
-            .onChange(of: stored) {
-                if !isDragging { dragged = nil }
-            }
+            .onChange(of: stored) { thumb.settle() }
             .frame(width: 130)
             .accessibilityLabel(tweak.title)
             .accessibilityValue(input.label(for: shown))
@@ -231,6 +218,44 @@ private struct NumberControl: View {
                 .frame(width: 52, alignment: .trailing)
                 .accessibilityHidden(true)
         }
+    }
+
+    private func choose(_ value: Double?) {
+        if let value { model.setNumber(value, for: tweak, input) }
+    }
+}
+
+/// Where a slider's thumb is, and when its value counts as chosen.
+///
+/// A drag is one change, made when the thumb is let go. Otherwise resting
+/// halfway would write that value, and restart the Dock under the pointer.
+/// Arrow keys and VoiceOver move the thumb without a drag, so there every
+/// step counts.
+struct SliderThumb {
+    /// Where the thumb is, until the setting has caught up with it. The
+    /// setting only takes stepped values, and feeding those straight back to
+    /// the slider makes the thumb jump from step to step behind the pointer.
+    private(set) var position: Double?
+    private var isHeld = false
+
+    mutating func grab() { isHeld = true }
+
+    /// Moves the thumb. Returns the value to choose, if it's time to.
+    mutating func move(to new: Double, from stored: Double, _ input: NumberInput) -> Double? {
+        let previous = position.map(input.snapped) ?? stored
+        position = new
+        return isHeld || input.snapped(new) == previous ? nil : new
+    }
+
+    /// Ends a drag. Returns the value to choose, if it's a different one.
+    mutating func letGo(from stored: Double, _ input: NumberInput) -> Double? {
+        defer { (position, isHeld) = (nil, false) }
+        return position.flatMap { input.snapped($0) == stored ? nil : $0 }
+    }
+
+    /// The setting has a new value, so the thumb belongs there.
+    mutating func settle() {
+        if !isHeld { position = nil }
     }
 }
 
